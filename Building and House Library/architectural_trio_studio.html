@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Architectural Trio — 3D Interior-Lit High-Detail Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #2d3036;
+      font-family: 'Inter', sans-serif; color: #f8fafc;
+    }
+    #viewport { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .glass {
+      background: rgba(18, 21, 28, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 46px rgba(0, 0, 0, 0.44);
+    }
+    .ctrl-slider {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 6px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22); outline: none; cursor: pointer;
+    }
+    .ctrl-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 15px; height: 15px; border-radius: 50%;
+      background: #f5b041; border: 2px solid #181410; cursor: pointer;
+    }
+    .ctrl-slider::-moz-range-thumb {
+      width: 15px; height: 15px; border-radius: 50%;
+      background: #f5b041; border: 2px solid #181410; cursor: pointer;
+    }
+    .sel-btn, .mood-btn, .cam-btn { transition: all 0.15s ease; }
+    .sel-btn.active {
+      background: #f5b041; color: #16110a; font-weight: 800;
+      border-color: #fde68a; box-shadow: 0 0 14px rgba(245, 176, 65, 0.4);
+    }
+    .mood-btn.active {
+      background: #38bdf8; color: #071e2b; font-weight: 800;
+      border-color: #bae6fd;
+    }
+    .panel-scroll::-webkit-scrollbar { width: 5px; }
+    .panel-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.160.0",
+        "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div class="fixed top-3 left-3 z-20 glass rounded-2xl px-3.5 py-2.5 max-w-[325px] pointer-events-none">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
+      <h1 class="text-xs sm:text-sm font-extrabold tracking-tight text-white">
+        Architectural Trio — Interior-Lit 3D
+      </h1>
+    </div>
+    <p class="text-[10px] text-amber-200/90 mt-0.5">
+      3D Recessed Lit Rooms • PBR UV Relief &amp; Bump • 2048px Shadows
+    </p>
+    <div class="mt-2 flex flex-wrap gap-1 text-[10px] font-mono">
+      <span class="px-2 py-0.5 rounded-lg bg-white/10 text-amber-300">Model: <b id="statHouse">PARISIAN</b></span>
+      <span class="px-2 py-0.5 rounded-lg bg-white/10 text-sky-300">Time: <b id="statTime">DUSK</b></span>
+      <span class="px-2 py-0.5 rounded-lg bg-white/10 text-emerald-300">Rooms: <b>3D LIT</b></span>
+    </div>
+  </div>
+
+  <aside class="fixed top-3 right-3 z-30 w-[calc(100vw-1.5rem)] max-w-[288px] max-h-[calc(100vh-1.5rem)] overflow-y-auto panel-scroll glass rounded-2xl p-3.5 flex flex-col gap-3">
+    <div class="flex flex-col gap-1.5">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">1. Select Building</span>
+      <div class="grid grid-cols-1 gap-1.5">
+        <button data-house="parisian" class="sel-btn active py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-left flex items-center justify-between">
+          <span>1. Parisian Twin Townhouses</span>
+          <span class="text-[9px] font-mono opacity-80">INK + LIT</span>
+        </button>
+        <button data-house="craftsman" class="sel-btn py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-left flex items-center justify-between">
+          <span>2. Craftsman Suburban House</span>
+          <span class="text-[9px] font-mono opacity-80">STONE + SIDING</span>
+        </button>
+        <button data-house="bluehouse" class="sel-btn py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-left flex items-center justify-between">
+          <span>3. Cobalt-Blue Stylized Home</span>
+          <span class="text-[9px] font-mono opacity-80">PORCH + GARAGE</span>
+        </button>
+        <button data-house="all3" class="sel-btn py-1.5 px-2.5 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-center">
+          View All 3 Buildings Together
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5 pt-2 border-t border-white/10">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">2. Lighting &amp; Interior Glow</span>
+      <div class="grid grid-cols-3 gap-1">
+        <button data-mood="day" class="mood-btn py-1.5 rounded-lg text-[10px] font-bold bg-white/10 border border-white/15">Day</button>
+        <button data-mood="dusk" class="mood-btn active py-1.5 rounded-lg text-[10px] font-bold bg-white/10 border border-white/15">Dusk</button>
+        <button data-mood="night" class="mood-btn py-1.5 rounded-lg text-[10px] font-bold bg-white/10 border border-white/15">Night</button>
+      </div>
+      <div class="mt-1">
+        <div class="flex justify-between text-[10px] font-semibold uppercase text-slate-200">
+          <label for="interiorSlider">Interior Room Light</label>
+          <span id="interiorVal" class="text-amber-300 font-bold tabular-nums">1.35x</span>
+        </div>
+        <input id="interiorSlider" class="ctrl-slider mt-1" type="range" min="0" max="240" value="135" step="5" />
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] font-semibold uppercase text-slate-200">
+          <label for="sunSlider">Sun / Key Light Angle</label>
+          <span id="sunVal" class="text-amber-300 font-bold tabular-nums">38°</span>
+        </div>
+        <input id="sunSlider" class="ctrl-slider mt-1" type="range" min="-180" max="180" value="38" step="1" />
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] font-semibold uppercase text-slate-200">
+          <label for="bumpSlider">UV Relief / Bump Depth</label>
+          <span id="bumpVal" class="text-emerald-300 font-bold tabular-nums">1.00x</span>
+        </div>
+        <input id="bumpSlider" class="ctrl-slider mt-1" type="range" min="0" max="200" value="100" step="5" />
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5 pt-2 border-t border-white/10">
+      <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">3. Inspect Depth &amp; Rooms</span>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button data-cam="hero" class="cam-btn py-1.5 px-2 rounded-lg text-[10.5px] font-semibold bg-white/10 hover:bg-white/20 border border-white/15">Hero 3/4 Ref</button>
+        <button data-cam="window" class="cam-btn py-1.5 px-2 rounded-lg text-[10.5px] font-semibold bg-white/10 hover:bg-white/20 border border-white/15">Room Depth CU</button>
+        <button data-cam="front" class="cam-btn py-1.5 px-2 rounded-lg text-[10.5px] font-semibold bg-white/10 hover:bg-white/20 border border-white/15">Front Elevation</button>
+        <button data-cam="back" class="cam-btn py-1.5 px-2 rounded-lg text-[10.5px] font-semibold bg-white/10 hover:bg-white/20 border border-white/15">Back 3/4</button>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5 pt-2 border-t border-white/10 text-[11px]">
+      <label class="flex items-center justify-between text-slate-200 cursor-pointer">
+        <span>Clay + Wireframe Inspector</span>
+        <input id="chkClay" type="checkbox" class="w-4 h-4 accent-sky-400 cursor-pointer" />
+      </label>
+      <label class="flex items-center justify-between text-slate-200 cursor-pointer">
+        <span>Slow Turntable Spin</span>
+        <input id="chkSpin" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer" />
+      </label>
+    </div>
+  </aside>
+
+  <div class="fixed bottom-3 left-3 z-20 hidden sm:flex items-center gap-2 glass rounded-xl px-3.5 py-1.5 text-[11px] text-slate-200 pointer-events-none">
+    <b class="text-amber-300">True 3D Interior Depth:</b>
+    <span>Switch to <b>Night</b> or click <b>Room Depth CU</b> and orbit past any window to see the recessed warm rooms, curtains &amp; light spill behind the glass.</span>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { createArchitecturalTrio } from './architectural_trio_3d.js';
+
+    const MOODS = {
+      day:   { bg: '#eef2f6', hemiSky: 0xdff2ff, hemiGnd: 0x5c6470, hemiInt: 0.92, sunCol: 0xfff5e0, sunInt: 2.55, exp: 1.05, shadowOp: 0.26, intMult: 0.75 },
+      dusk:  { bg: '#3e424c', hemiSky: 0x7c98c9, hemiGnd: 0x2a2433, hemiInt: 0.62, sunCol: 0xffd096, sunInt: 2.05, exp: 1.04, shadowOp: 0.36, intMult: 1.35 },
+      night: { bg: '#121829', hemiSky: 0x3b5899, hemiGnd: 0x0e1222, hemiInt: 0.38, sunCol: 0x8fb8ff, sunInt: 0.95, exp: 1.08, shadowOp: 0.48, intMult: 2.05 }
+    };
+
+    function initStudio() {
+      const viewport = document.getElementById('viewport');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(6.8, 5.4, 8.8);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      viewport.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 2.5, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 2.4;
+      controls.maxDistance = 30.0;
+      controls.maxPolarAngle = Math.PI * 0.495;
+
+      const hemiLight = new THREE.HemisphereLight(0x7c98c9, 0x2a2433, 0.62);
+      const sunLight = new THREE.DirectionalLight(0xffd096, 2.05);
+      sunLight.position.set(8.5, 11.5, 9.5);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.bias = -0.0004;
+      sunLight.shadow.normalBias = 0.025;
+      sunLight.shadow.camera.left = -14; sunLight.shadow.camera.right = 14;
+      sunLight.shadow.camera.top = 14; sunLight.shadow.camera.bottom = -14;
+      const rimLight = new THREE.DirectionalLight(0x88b4e6, 0.55);
+      rimLight.position.set(-9, 6, -8);
+      scene.add(hemiLight, sunLight, rimLight);
+
+      const shadowFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(50, 50).rotateX(-Math.PI / 2),
+        new THREE.ShadowMaterial({ opacity: 0.36 })
+      );
+      shadowFloor.receiveShadow = true;
+      scene.add(shadowFloor);
+
+      const stageGroup = new THREE.Group();
+      scene.add(stageGroup);
+
+      const trio = createArchitecturalTrio(THREE);
+      const houses = {
+        parisian: trio.buildParisianTownhouses(),
+        craftsman: trio.buildCraftsmanHouse(),
+        bluehouse: trio.buildCobaltBlueHome()
+      };
+      Object.values(houses).forEach(h => stageGroup.add(h));
+
+      let activeHouse = 'parisian';
+      let interiorBoost = 1.35;
+
+      function applyMood(key) {
+        const m = MOODS[key];
+        if (!m) return;
+        scene.background = new THREE.Color(m.bg);
+        hemiLight.color.setHex(m.hemiSky);
+        hemiLight.groundColor.setHex(m.hemiGnd);
+        hemiLight.intensity = m.hemiInt;
+        sunLight.color.setHex(m.sunCol);
+        sunLight.intensity = m.sunInt;
+        renderer.toneMappingExposure = m.exp;
+        shadowFloor.material.opacity = m.shadowOp;
+        interiorBoost = m.intMult;
+        document.getElementById('interiorSlider').value = Math.round(interiorBoost * 100);
+        document.getElementById('interiorVal').textContent = interiorBoost.toFixed(2) + 'x';
+        document.getElementById('statTime').textContent = key.toUpperCase();
+        trio.setInteriorBoost(interiorBoost);
+      }
+
+      function showHouse(key) {
+        activeHouse = key;
+        Object.entries(houses).forEach(([k, grp]) => {
+          grp.visible = (key === 'all3' || k === key);
+          grp.position.set(0, 0, 0);
+        });
+        if (key === 'all3') {
+          houses.parisian.position.set(-6.8, 0, 0);
+          houses.craftsman.position.set(0.2, 0, 0);
+          houses.bluehouse.position.set(7.2, 0, 0);
+          camera.position.set(0.5, 7.8, 21.5);
+          controls.target.set(0.2, 2.4, 0);
+        } else if (key === 'parisian') {
+          camera.position.set(6.4, 5.8, 9.2);
+          controls.target.set(0, 3.1, 0);
+        } else if (key === 'craftsman') {
+          camera.position.set(-6.4, 4.2, 8.8);
+          controls.target.set(0, 2.1, 0);
+        } else {
+          camera.position.set(-5.8, 3.6, 8.4);
+          controls.target.set(0, 2.1, 0);
+        }
+        document.getElementById('statHouse').textContent = key.toUpperCase();
+        controls.update();
+      }
+
+      document.querySelectorAll('.sel-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.sel-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          showHouse(btn.dataset.house);
+        });
+      });
+
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          applyMood(btn.dataset.mood);
+        });
+      });
+
+      document.getElementById('interiorSlider').addEventListener('input', e => {
+        interiorBoost = Number(e.target.value) / 100;
+        document.getElementById('interiorVal').textContent = interiorBoost.toFixed(2) + 'x';
+        trio.setInteriorBoost(interiorBoost);
+      });
+
+      document.getElementById('sunSlider').addEventListener('input', e => {
+        const deg = Number(e.target.value);
+        document.getElementById('sunVal').textContent = deg + '°';
+        const r = THREE.MathUtils.degToRad(deg);
+        sunLight.position.set(Math.sin(r) * 13, 11.5, Math.cos(r) * 13);
+      });
+
+      document.getElementById('bumpSlider').addEventListener('input', e => {
+        const mult = Number(e.target.value) / 100;
+        trio.setBumpScale(mult);
+        document.getElementById('bumpVal').textContent = mult.toFixed(2) + 'x';
+      });
+
+      document.getElementById('chkClay').addEventListener('change', e => trio.setClayMode(e.target.checked));
+
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.cam;
+          if (mode === 'hero') showHouse(activeHouse);
+          else if (mode === 'window') {
+            if (activeHouse === 'parisian') { camera.position.set(1.8, 1.9, 4.4); controls.target.set(0.6, 1.4, 1.1); }
+            else if (activeHouse === 'craftsman') { camera.position.set(-3.4, 2.2, 4.8); controls.target.set(-1.5, 1.8, 0.8); }
+            else { camera.position.set(1.6, 2.2, 4.6); controls.target.set(0.6, 1.8, 1.2); }
+          } else if (mode === 'front') {
+            camera.position.set(0, 3.2, 10.5); controls.target.set(0, 2.4, 0);
+          } else if (mode === 'back') {
+            camera.position.set(-6.5, 5.2, -9.2); controls.target.set(0, 2.4, 0);
+          }
+          controls.update();
+        });
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      applyMood('dusk');
+      showHouse('parisian');
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        if (document.getElementById('chkSpin').checked) stageGroup.rotation.y += dt * 0.32;
+        controls.update();
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    if (document.readyState === 'complete') initStudio();
+    else window.addEventListener('load', initStudio);
+  </script>
+</body>
+</html>

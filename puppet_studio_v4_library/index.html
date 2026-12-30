@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emperador — 2.5D Puppet Studio v4 (40-Character Cast)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #14161a; color: #e5e7eb; font-family: 'Inter', system-ui, -apple-system, sans-serif; overflow: hidden; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  input[type="range"].studio-slider {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    border-radius: 999px; background: #374151; outline: none; cursor: pointer;
+  }
+  input[type="range"].studio-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: #ffffff; border: 2.5px solid #2589f5; box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+    cursor: pointer; transition: transform 0.12s ease;
+  }
+  input[type="range"].studio-slider::-webkit-slider-thumb:hover { transform: scale(1.12); }
+  .toggle-track {
+    width: 38px; height: 22px; border-radius: 999px; background: #374151;
+    position: relative; transition: background 0.18s ease; cursor: pointer; flex-shrink: 0;
+  }
+  .toggle-track.on { background: #1d8cf8; }
+  .toggle-thumb {
+    width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    position: absolute; top: 3px; left: 3px; transition: transform 0.18s ease;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  }
+  .toggle-track.on .toggle-thumb { transform: translateX(16px); }
+</style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none">
+
+  <header class="h-11 bg-[#181b20] border-b border-[#262a31] px-4 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-5 text-[13px] text-[#c7cdd6]">
+      <span class="hover:text-white cursor-pointer transition-colors">Tools</span>
+      <span class="hover:text-white cursor-pointer transition-colors">Help</span>
+      <span class="hidden sm:inline-block text-[11px] text-[#6b7280] pl-2 border-l border-[#2c313a]">
+        2.5D Puppet Stage v4 — 20 Female + 20 Male + Classic Cast
+      </span>
+    </div>
+    <button id="renderBtn"
+      class="bg-[#1d8cf8] hover:bg-[#3298fb] active:scale-[0.98] text-white text-[12px] font-semibold px-4 py-1.5 rounded-md shadow-sm transition-all">
+      Render
+    </button>
+  </header>
+
+  <div class="flex-1 flex flex-col md:flex-row min-h-0">
+    <main class="flex-1 bg-[#121418] p-3 sm:p-5 flex items-center justify-center min-h-0 min-w-0">
+      <div class="relative w-full h-full max-w-[980px] rounded-sm overflow-hidden shadow-2xl border border-[#23272f] bg-[#c99267] flex items-center justify-center">
+        <canvas id="stageCanvas" class="w-full h-full block"></canvas>
+        <div id="toast"
+          class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 bg-[#181b20]/90 text-[#f3f4f6] border border-[#323842] text-xs px-3.5 py-2 rounded-lg shadow-lg opacity-0 transition-opacity duration-200">
+          Frame captured to preview
+        </div>
+      </div>
+    </main>
+
+    <aside class="w-full md:w-[320px] lg:w-[350px] bg-[#181b20] border-t md:border-t-0 md:border-l border-[#262a31] flex flex-col shrink-0">
+      <div class="flex items-center gap-6 px-5 pt-3 border-b border-[#262a31] text-[13px] font-medium">
+        <button id="tabProps" class="pb-2.5 text-white border-b-2 border-[#1d8cf8] transition-colors">Props</button>
+        <button id="tabRenders" class="pb-2.5 text-[#7d8590] hover:text-[#c7cdd6] border-b-2 border-transparent transition-colors">Renders</button>
+      </div>
+
+      <div id="panelProps" class="flex-1 overflow-y-auto px-5 py-6 space-y-5">
+        <div>
+          <label for="puppetSelect" class="block text-[13px] text-[#d1d5db] font-medium mb-2">puppet (v4 — 43 cast)</label>
+          <select id="puppetSelect" class="w-full bg-[#222730] border border-[#323844] text-[#e5e7eb] text-[13px] rounded-md px-3 py-2 outline-none focus:border-[#1d8cf8] cursor-pointer"></select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label for="torsoTurn" class="text-[13px] text-[#d1d5db] font-medium">torso turn</label>
+            <span id="torsoTurnVal" class="mono text-[12px] text-[#8ab4f8]">-0.08 rad</span>
+          </div>
+          <input id="torsoTurn" type="range" min="-1.2" max="1.2" step="0.01" value="-0.08" class="studio-slider">
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-[13px] text-[#d1d5db] font-medium">clothes on cylinder</span>
+          <div id="cylToggle" class="toggle-track on" role="switch" aria-checked="true" tabindex="0">
+            <div class="toggle-thumb"></div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-3 border-t border-[#262a31]">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-[#6f7785] font-semibold">modular face (108 matrix)</span>
+            <div id="modularFaceToggle" class="toggle-track on" role="switch" aria-checked="true" tabindex="0">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+
+          <div id="modularFaceControls" class="space-y-2.5">
+            <div>
+              <label for="preset108Select" class="block text-[11px] text-[#9ca3af] mb-1">108-preset quick picker</label>
+              <select id="preset108Select" class="w-full bg-[#222730] border border-[#323844] text-[#e5e7eb] text-[12px] rounded-md px-2.5 py-1.5 outline-none focus:border-[#1d8cf8] cursor-pointer mono"></select>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2">
+              <div class="flex items-center gap-2">
+                <label for="browPartSelect" class="text-[11px] text-[#c7cdd6] w-16 shrink-0">eyebrows</label>
+                <select id="browPartSelect" class="flex-1 bg-[#222730] border border-[#323844] text-[#e5e7eb] text-[11px] rounded-md px-2 py-1.5 outline-none focus:border-[#1d8cf8] cursor-pointer mono">
+                  <option value="BROW_NEUTRAL">BROW_NEUTRAL</option>
+                  <option value="BROW_HAPPY">BROW_HAPPY</option>
+                  <option value="BROW_ANGRY">BROW_ANGRY</option>
+                  <option value="BROW_SCARED">BROW_SCARED</option>
+                  <option value="BROW_SAD">BROW_SAD</option>
+                  <option value="BROW_SUSPICIOUS">BROW_SUSPICIOUS</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="eyePartSelect" class="text-[11px] text-[#c7cdd6] w-16 shrink-0">eyes</label>
+                <select id="eyePartSelect" class="flex-1 bg-[#222730] border border-[#323844] text-[#e5e7eb] text-[11px] rounded-md px-2 py-1.5 outline-none focus:border-[#1d8cf8] cursor-pointer mono">
+                  <option value="EYE_NEUTRAL">EYE_NEUTRAL</option>
+                  <option value="EYE_HAPPY">EYE_HAPPY</option>
+                  <option value="EYE_ANGRY">EYE_ANGRY</option>
+                  <option value="EYE_SCARED">EYE_SCARED</option>
+                  <option value="EYE_SAD">EYE_SAD</option>
+                  <option value="EYE_SUSPICIOUS">EYE_SUSPICIOUS</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="mouthPartSelect" class="text-[11px] text-[#c7cdd6] w-16 shrink-0">mouth</label>
+                <select id="mouthPartSelect" class="flex-1 bg-[#222730] border border-[#323844] text-[#e5e7eb] text-[11px] rounded-md px-2 py-1.5 outline-none focus:border-[#1d8cf8] cursor-pointer mono">
+                  <option value="MOUTH_NEUTRAL">MOUTH_NEUTRAL</option>
+                  <option value="MOUTH_HAPPY">MOUTH_HAPPY</option>
+                  <option value="MOUTH_ANGRY">MOUTH_ANGRY</option>
+                  <option value="MOUTH_SCARED">MOUTH_SCARED</option>
+                  <option value="MOUTH_SAD">MOUTH_SAD</option>
+                  <option value="MOUTH_SUSPICIOUS">MOUTH_SUSPICIOUS</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pt-1">
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="mobileExagSlider" class="text-[11px] text-[#c7cdd6]">mobile 9:16 exaggeration</label>
+                <span id="mobileExagVal" class="mono text-[11px] text-[#8ab4f8]">1.32x</span>
+              </div>
+              <input id="mobileExagSlider" type="range" min="1.0" max="1.45" step="0.01" value="1.32" class="studio-slider">
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button id="testGazeBtn"
+                class="flex-1 bg-[#222730] hover:bg-[#2b313d] active:scale-[0.98] border border-[#323844] text-[#e5e7eb] text-[11px] font-medium py-1.5 px-2 rounded-md transition-all">
+                Test Gaze Lead (4f)
+              </button>
+              <span id="backViewBadge" class="mono text-[10px] px-2 py-1 rounded bg-[#222730] text-[#9ca3af] border border-[#323844]">FRONT</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3.5 pt-2 border-t border-[#262a31]">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-[#6f7785] font-semibold">v4 projection layers</span>
+            <label class="flex items-center gap-1.5 text-[11px] text-[#8ab4f8] cursor-pointer">
+              <input id="linkLayers" type="checkbox" checked class="accent-[#1d8cf8]"> link to turn
+            </label>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="headLook" class="text-[12px] text-[#c7cdd6]">headLookX</label>
+              <span id="headLookVal" class="mono text-[11px] text-[#8ab4f8]">-0.08</span>
+            </div>
+            <input id="headLook" type="range" min="-1" max="1" step="0.01" value="-0.08" class="studio-slider">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="bodySlide" class="text-[12px] text-[#c7cdd6]">bodyDesignSlideX</label>
+              <span id="bodySlideVal" class="mono text-[11px] text-[#8ab4f8]">-0.08</span>
+            </div>
+            <input id="bodySlide" type="range" min="-1" max="1" step="0.01" value="-0.08" class="studio-slider">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="crownSlide" class="text-[12px] text-[#c7cdd6]">crownSlideX</label>
+              <span id="crownSlideVal" class="mono text-[11px] text-[#8ab4f8]">-0.08</span>
+            </div>
+            <input id="crownSlide" type="range" min="-1" max="1" step="0.01" value="-0.08" class="studio-slider">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="crownSlideY" class="text-[12px] text-[#c7cdd6]">crownSlideY (up / down)</label>
+              <span id="crownSlideYVal" class="mono text-[11px] text-[#8ab4f8]">0.00</span>
+            </div>
+            <input id="crownSlideY" type="range" min="-0.47" max="0.09" step="0.01" value="0" class="studio-slider">
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[12px] text-[#c7cdd6]">inner rim highlight</span>
+            <div id="rimToggle" class="toggle-track on" role="switch" aria-checked="true" tabindex="0">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] text-[#c7cdd6]">story target auto-gaze</span>
+            <div id="autoGazeToggle" class="toggle-track" role="switch" aria-checked="false" tabindex="0">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-[12px] text-[#c7cdd6]">show hair / crown layer</span>
+            <div id="hairToggle" class="toggle-track on" role="switch" aria-checked="true" tabindex="0">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-[#262a31]"></div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[13px] text-[#d1d5db] font-medium">idle breathing &amp; blink</span>
+            <div id="idleToggle" class="toggle-track on" role="switch" aria-checked="true" tabindex="0">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+          <button id="gestureBtn"
+            class="w-full bg-[#222730] hover:bg-[#2b313d] active:scale-[0.99] border border-[#323844] text-[#e5e7eb] text-[12px] font-medium py-2 rounded-md transition-all">
+            Play 3-Beat Gesture (Counter → Action → Settle)
+          </button>
+          <button id="resetBtn"
+            class="w-full bg-transparent hover:bg-[#20242c] border border-[#2c313b] text-[#9ca3af] text-[12px] py-1.5 rounded-md transition-colors">
+            Reset Turn
+          </button>
+        </div>
+      </div>
+
+      <div id="panelRenders" class="hidden flex-1 overflow-y-auto px-5 py-5 space-y-3">
+        <p class="text-[12px] text-[#8b949e]">Click <strong class="text-[#d1d5db]">Render</strong> in the top bar to snapshot the current puppet pose.</p>
+        <div id="rendersList" class="grid grid-cols-1 gap-3 pt-1"></div>
+      </div>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stageCanvas');
+  const ctx = canvas.getContext('2d');
+  const torsoTurnInput = document.getElementById('torsoTurn');
+  const torsoTurnVal = document.getElementById('torsoTurnVal');
+  const cylToggle = document.getElementById('cylToggle');
+  const idleToggle = document.getElementById('idleToggle');
+  const linkLayers = document.getElementById('linkLayers');
+  const headLookInput = document.getElementById('headLook');
+  const headLookVal = document.getElementById('headLookVal');
+  const bodySlideInput = document.getElementById('bodySlide');
+  const bodySlideVal = document.getElementById('bodySlideVal');
+  const crownSlideInput = document.getElementById('crownSlide');
+  const crownSlideVal = document.getElementById('crownSlideVal');
+  const crownSlideYInput = document.getElementById('crownSlideY');
+  const crownSlideYVal = document.getElementById('crownSlideYVal');
+  const rimToggle = document.getElementById('rimToggle');
+  const autoGazeToggle = document.getElementById('autoGazeToggle');
+  const hairToggle = document.getElementById('hairToggle');
+  const puppetSelect = document.getElementById('puppetSelect');
+  const gestureBtn = document.getElementById('gestureBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const renderBtn = document.getElementById('renderBtn');
+  const toast = document.getElementById('toast');
+  const tabProps = document.getElementById('tabProps');
+  const tabRenders = document.getElementById('tabRenders');
+  const panelProps = document.getElementById('panelProps');
+  const panelRenders = document.getElementById('panelRenders');
+  const rendersList = document.getElementById('rendersList');
+  const modularFaceToggle = document.getElementById('modularFaceToggle');
+  const preset108Select = document.getElementById('preset108Select');
+  const browPartSelect = document.getElementById('browPartSelect');
+  const eyePartSelect = document.getElementById('eyePartSelect');
+  const mouthPartSelect = document.getElementById('mouthPartSelect');
+  const mobileExagSlider = document.getElementById('mobileExagSlider');
+  const mobileExagVal = document.getElementById('mobileExagVal');
+  const testGazeBtn = document.getElementById('testGazeBtn');
+  const backViewBadge = document.getElementById('backViewBadge');
+
+  const FPS = 30, INK = '#241822', PLUM_INK = '#241726';
+  const MIN_CROWN_Y = -0.47, MAX_CROWN_Y = 0.09;
+
+  // --- 108 Modular Facial Expressions ---
+  const FACE_PARTS = {
+    eyebrows: {
+      BROW_NEUTRAL:    { label: 'Neutral',    yOffset: -46, tiltL:  0.0,  tiltR:  0.0,  arch:  4, thick: 12.5 },
+      BROW_HAPPY:      { label: 'Happy',      yOffset: -54, tiltL: -0.18, tiltR:  0.18, arch: 12, thick: 13.0 },
+      BROW_ANGRY:      { label: 'Angry',      yOffset: -40, tiltL:  0.42, tiltR: -0.42, arch: -4, thick: 15.0 },
+      BROW_SCARED:     { label: 'Scared',     yOffset: -64, tiltL: -0.35, tiltR:  0.35, arch: 16, thick: 12.0 },
+      BROW_SAD:        { label: 'Sad',        yOffset: -48, tiltL: -0.38, tiltR:  0.38, arch: -2, thick: 12.5 },
+      BROW_SUSPICIOUS: { label: 'Suspicious', yOffset: -44, tiltL:  0.22, tiltR: -0.36, arch:  6, thick: 14.0 }
+    },
+    eyes: {
+      EYE_NEUTRAL:    { label: 'Neutral',    rx: 15.5, ry: 23.0, wideRing: false },
+      EYE_HAPPY:      { label: 'Happy',      rx: 17.5, ry: 19.0, wideRing: false },
+      EYE_ANGRY:      { label: 'Angry',      rx: 16.0, ry: 20.0, wideRing: false },
+      EYE_SCARED:     { label: 'Scared',     rx: 22.0, ry: 27.0, wideRing: true  },
+      EYE_SAD:        { label: 'Sad',        rx: 14.5, ry: 22.0, wideRing: false },
+      EYE_SUSPICIOUS: { label: 'Suspicious', rx: 16.5, ry: 15.0, wideRing: false }
+    },
+    mouths: {
+      MOUTH_NEUTRAL:    { label: 'Neutral',    shape: 'flat',  w: 32, h:  4 },
+      MOUTH_HAPPY:      { label: 'Happy',      shape: 'smile', w: 42, h: 18 },
+      MOUTH_ANGRY:      { label: 'Angry',      shape: 'frown', w: 38, h: 16 },
+      MOUTH_SCARED:     { label: 'Scared',     shape: 'oh',    w: 24, h: 30 },
+      MOUTH_SAD:        { label: 'Sad',        shape: 'wavy',  w: 36, h: 12 },
+      MOUTH_SUSPICIOUS: { label: 'Suspicious', shape: 'smirk', w: 40, h: 14 }
+    }
+  };
+
+  const PRESET_NAME_MAP = {
+    'BROW_NEUTRAL|EYE_NEUTRAL|MOUTH_NEUTRAL': 'Neutral Base',
+    'BROW_HAPPY|EYE_HAPPY|MOUTH_HAPPY': 'Happy Base',
+    'BROW_ANGRY|EYE_NEUTRAL|MOUTH_HAPPY': 'Evil Grin (Mix Demo)',
+    'BROW_ANGRY|EYE_HAPPY|MOUTH_HAPPY': 'Villain Laugh',
+    'BROW_ANGRY|EYE_ANGRY|MOUTH_ANGRY': 'Angry Base',
+    'BROW_SUSPICIOUS|EYE_SUSPICIOUS|MOUTH_SUSPICIOUS': 'Suspicious Base',
+    'BROW_SUSPICIOUS|EYE_SUSPICIOUS|MOUTH_ANGRY': 'Maximum Side-Eye'
+  };
+
+  const EXPRESSIONS_108 = [];
+  (() => {
+    const brows = Object.keys(FACE_PARTS.eyebrows);
+    const eyes = Object.keys(FACE_PARTS.eyes);
+    const mPick = ['MOUTH_NEUTRAL', 'MOUTH_HAPPY', 'MOUTH_ANGRY'];
+    let idx = 1;
+    for (const b of brows) {
+      for (const e of eyes) {
+        const list = (e === 'EYE_SCARED') ? ['MOUTH_NEUTRAL', 'MOUTH_SCARED', 'MOUTH_HAPPY']
+          : (e === 'EYE_SAD') ? ['MOUTH_NEUTRAL', 'MOUTH_HAPPY', 'MOUTH_SAD']
+          : (e === 'EYE_SUSPICIOUS') ? ['MOUTH_NEUTRAL', 'MOUTH_SUSPICIOUS', 'MOUTH_ANGRY']
+          : mPick;
+        for (const m of list) {
+          const id = `EXP_${String(idx).padStart(3, '0')}`;
+          const key = `${b}|${e}|${m}`;
+          const name = PRESET_NAME_MAP[key] || `${FACE_PARTS.eyebrows[b].label} / ${FACE_PARTS.eyes[e].label} / ${FACE_PARTS.mouths[m].label}`;
+          EXPRESSIONS_108.push({ id, name, brow: b, eye: e, mouth: m });
+          idx++;
+        }
+      }
+    }
+    EXPRESSIONS_108.forEach((ex) => {
+      const opt = document.createElement('option');
+      opt.value = ex.id;
+      opt.textContent = `${ex.id} — ${ex.name}`;
+      preset108Select.appendChild(opt);
+    });
+  })();
+
+  function evaluatePeriodicBlink(frameIndex, fps = 30, seed = 1, minSec = 3.0, maxSec = 4.0) {
+    const periodSec = minSec + ((Math.sin(seed * 91.7) * 0.5 + 0.5) * (maxSec - minSec));
+    const periodFrames = Math.max(30, Math.round(periodSec * fps));
+    const local = frameIndex % periodFrames;
+    return (local >= 0 && local < 4) ? 0.08 : 1.0;
+  }
+
+  function evaluateEyesFirstHeadFollow(prevGaze, targetGaze, framesSinceTrigger, leadFrames = 4) {
+    const eyeProgress = Math.min(1, framesSinceTrigger / Math.max(1, leadFrames));
+    const headProgress = Math.max(0, Math.min(1, (framesSinceTrigger - leadFrames) / 8));
+    const eyeEase = eyeProgress * eyeProgress * (3 - 2 * eyeProgress);
+    const headEase = headProgress * headProgress * (3 - 2 * headProgress);
+    return {
+      eyeGazeX: prevGaze + (targetGaze - prevGaze) * eyeEase,
+      headTurnX: prevGaze + (targetGaze - prevGaze) * headEase
+    };
+  }
+
+  // --- 43-Character Cast (3 Classic + 20 Female F01-F20 + 20 Male M01-M20) ---
+  // Each F01-F20 & M01-M20 loads its real PNG texture from ./textures/women/ or ./textures/men/
+  const FEMALE_ROSTER = [
+    { id:'F01', label:'F01 — Silk Crepe (High Ponytail)',       tex:'textures/women/F01.png', hairStyle:'f_high_ponytail',   hairBase:'#2c1e1a', hairLight:'#593e35', hairDark:'#180e0c', skin:'#fdf2e9', skinShadow:'#e2c9ba', accent:'#d95d43', expr:['BROW_HAPPY','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'F02', label:'F02 — Floral Silk (Side-Swept Waves)',   tex:'textures/women/F02.png', hairStyle:'f_side_waves',      hairBase:'#a64b2a', hairLight:'#d9774c', hairDark:'#6b2912', skin:'#fdeee6', skinShadow:'#e0c2b4', accent:'#f4b942', expr:['BROW_NEUTRAL','EYE_HAPPY','MOUTH_HAPPY'] },
+    { id:'F03', label:'F03 — Chanderi Silk (Braided Crown)',    tex:'textures/women/F03.png', hairStyle:'f_braided_crown',   hairBase:'#5c3a28', hairLight:'#8f6146', hairDark:'#382014', skin:'#f2d3ad', skinShadow:'#cfa678', accent:'#e6b84c', expr:['BROW_SUSPICIOUS','EYE_NEUTRAL','MOUTH_SUSPICIOUS'] },
+    { id:'F04', label:'F04 — Lavender Bouclé (French Bob)',     tex:'textures/women/F04.png', hairStyle:'f_french_bob',      hairBase:'#9c8cb8', hairLight:'#c9bce0', hairDark:'#685a82', skin:'#fdf4f5', skinShadow:'#dfd0d6', accent:'#b99ce0', expr:['BROW_HAPPY','EYE_HAPPY','MOUTH_HAPPY'] },
+    { id:'F05', label:'F05 — Cotton Twill (Space Buns)',        tex:'textures/women/F05.png', hairStyle:'f_space_buns',      hairBase:'#d6a84f', hairLight:'#f5d68a', hairDark:'#9e7426', skin:'#e8be96', skinShadow:'#c29166', accent:'#e05a47', expr:['BROW_ANGRY','EYE_NEUTRAL','MOUTH_SUSPICIOUS'] },
+    { id:'F06', label:'F06 — Merino & Denim (Curtain Bangs)',   tex:'textures/women/F06.png', hairStyle:'f_curtain_bangs',   hairBase:'#42302a', hairLight:'#70554b', hairDark:'#261a16', skin:'#ebd1b0', skinShadow:'#c4a47e', accent:'#5a7ea6', expr:['BROW_NEUTRAL','EYE_SUSPICIOUS','MOUTH_NEUTRAL'] },
+    { id:'F07', label:'F07 — Pinstripe (Asymmetrical Lob)',     tex:'textures/women/F07.png', hairStyle:'f_asym_lob',        hairBase:'#8d96a6', hairLight:'#c4cddb', hairDark:'#58606e', skin:'#f7eee8', skinShadow:'#d9c8be', accent:'#475569', expr:['BROW_SUSPICIOUS','EYE_ANGRY','MOUTH_SUSPICIOUS'] },
+    { id:'F08', label:'F08 — Lace Collar (Twin Low Pigtails)',  tex:'textures/women/F08.png', hairStyle:'f_low_pigtails',    hairBase:'#d18c94', hairLight:'#f2bcc2', hairDark:'#995a62', skin:'#fef1ea', skinShadow:'#e0c8bc', accent:'#f472b6', expr:['BROW_HAPPY','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'F09', label:'F09 — Geometric Motifs (Finger Waves)',  tex:'textures/women/F09.png', hairStyle:'f_finger_waves',    hairBase:'#6e233b', hairLight:'#a64463', hairDark:'#421121', skin:'#d9a780', skinShadow:'#b07d56', accent:'#eab308', expr:['BROW_ANGRY','EYE_HAPPY','MOUTH_HAPPY'] },
+    { id:'F10', label:'F10 — White Linen (Textured Shag)',      tex:'textures/women/F10.png', hairStyle:'f_textured_shag',   hairBase:'#cbb78c', hairLight:'#ede0ba', hairDark:'#968358', skin:'#f2dec4', skinShadow:'#ceb494', accent:'#84a98c', expr:['BROW_NEUTRAL','EYE_HAPPY','MOUTH_NEUTRAL'] },
+    { id:'F11', label:'F11 — Terracotta Linen (Blowout)',       tex:'textures/women/F11.png', hairStyle:'f_voluminous_blow', hairBase:'#b55633', hairLight:'#e3825b', hairDark:'#7a3218', skin:'#e6bc8e', skinShadow:'#bf9160', accent:'#d97706', expr:['BROW_HAPPY','EYE_SUSPICIOUS','MOUTH_HAPPY'] },
+    { id:'F12', label:'F12 — Velvet Dress (Chignon Bun)',       tex:'textures/women/F12.png', hairStyle:'f_chignon_bun',     hairBase:'#221e28', hairLight:'#4b4357', hairDark:'#120f17', skin:'#fcf1e8', skinShadow:'#dec9ba', accent:'#f59e0b', expr:['BROW_SUSPICIOUS','EYE_NEUTRAL','MOUTH_NEUTRAL'] },
+    { id:'F13', label:'F13 — Green Satin (Side Cascade)',       tex:'textures/women/F13.png', hairStyle:'f_side_cascade',    hairBase:'#2f6b56', hairLight:'#5aa68b', hairDark:'#194234', skin:'#f0d9be', skinShadow:'#ccb08f', accent:'#34d399', expr:['BROW_HAPPY','EYE_HAPPY','MOUTH_SUSPICIOUS'] },
+    { id:'F14', label:'F14 — Saffron Mustard (Half-Up Braid)',  tex:'textures/women/F14.png', hairStyle:'f_halfup_braid',    hairBase:'#b06c2c', hairLight:'#e09a53', hairDark:'#754213', skin:'#e8c191', skinShadow:'#bf9462', accent:'#fbbf24', expr:['BROW_ANGRY','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'F15', label:'F15 — Cashmere Wool (Hime Cut)',         tex:'textures/women/F15.png', hairStyle:'f_hime_cut',        hairBase:'#291c1a', hairLight:'#543d39', hairDark:'#140b0a', skin:'#fdeef0', skinShadow:'#e0c8cc', accent:'#f43f5e', expr:['BROW_NEUTRAL','EYE_NEUTRAL','MOUTH_SUSPICIOUS'] },
+    { id:'F16', label:'F16 — Ruby Red (Hollywood Pin Curls)',   tex:'textures/women/F16.png', hairStyle:'f_pin_curls',       hairBase:'#781f37', hairLight:'#b33e5c', hairDark:'#470d1d', skin:'#d9a47c', skinShadow:'#b07a52', accent:'#fb7185', expr:['BROW_SUSPICIOUS','EYE_ANGRY','MOUTH_HAPPY'] },
+    { id:'F17', label:'F17 — Polka Dot (Retro Flip Ends)',      tex:'textures/women/F17.png', hairStyle:'f_retro_flip',      hairBase:'#664331', hairLight:'#996b52', hairDark:'#3d2519', skin:'#fceddf', skinShadow:'#dec5b2', accent:'#ef4444', expr:['BROW_HAPPY','EYE_HAPPY','MOUTH_HAPPY'] },
+    { id:'F18', label:'F18 — Royal Silk Brocade (Collarbone)',  tex:'textures/women/F18.png', hairStyle:'f_collarbone_crop', hairBase:'#1d202e', hairLight:'#434963', hairDark:'#0e101a', skin:'#f2e2ce', skinShadow:'#cfc0ab', accent:'#3b82f6', expr:['BROW_ANGRY','EYE_SUSPICIOUS','MOUTH_NEUTRAL'] },
+    { id:'F19', label:'F19 — Tartan & Silk (Dutch Braids)',     tex:'textures/women/F19.png', hairStyle:'f_dutch_braids',    hairBase:'#a84724', hairLight:'#db7248', hairDark:'#6b270e', skin:'#fdf0e6', skinShadow:'#e0cbbd', accent:'#10b981', expr:['BROW_HAPPY','EYE_NEUTRAL','MOUTH_SUSPICIOUS'] },
+    { id:'F20', label:'F20 — Chunky Wool (Claw-Clip Twist)',    tex:'textures/women/F20.png', hairStyle:'f_claw_clip',       hairBase:'#786a5e', hairLight:'#a6978a', hairDark:'#4a4037', skin:'#f2dec9', skinShadow:'#ceb49b', accent:'#a78bfa', expr:['BROW_NEUTRAL','EYE_HAPPY','MOUTH_HAPPY'] }
+  ];
+
+  const MALE_ROSTER = [
+    { id:'M01', label:'M01 — Charcoal Suit (Exec Side-Part)',   tex:'textures/men/M01.png', hairStyle:'m_exec_sidepart',     hairBase:'#24262e', hairLight:'#4b505e', hairDark:'#121318', skin:'#f5ebe4', skinShadow:'#d1c3ba', expr:['BROW_NEUTRAL','EYE_NEUTRAL','MOUTH_NEUTRAL'] },
+    { id:'M02', label:'M02 — Wool Suit (Slicked Undercut)',     tex:'textures/men/M02.png', hairStyle:'m_slick_undercut',    hairBase:'#2e221e', hairLight:'#59453e', hairDark:'#170f0c', skin:'#e8ceb0', skinShadow:'#c2a482', expr:['BROW_SUSPICIOUS','EYE_SUSPICIOUS','MOUTH_SUSPICIOUS'] },
+    { id:'M03', label:'M03 — Trench Coat (Swept Fringe)',       tex:'textures/men/M03.png', hairStyle:'m_trench_fringe',     hairBase:'#593b28', hairLight:'#8c6146', hairDark:'#362114', skin:'#ebd0a9', skinShadow:'#c4a376', expr:['BROW_NEUTRAL','EYE_HAPPY','MOUTH_NEUTRAL'] },
+    { id:'M04', label:'M04 — Cobalt Blue (Textured Crew)',      tex:'textures/men/M04.png', hairStyle:'m_textured_crew',     hairBase:'#6e6156', hairLight:'#9c8d80', hairDark:'#423931', skin:'#faf0e8', skinShadow:'#d9c8bc', expr:['BROW_HAPPY','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'M05', label:'M05 — Cobalt & Black (High Skin-Fade)',  tex:'textures/men/M05.png', hairStyle:'m_high_fade',         hairBase:'#1b1a22', hairLight:'#3e3c4c', hairDark:'#0d0c12', skin:'#c48e66', skinShadow:'#96633e', expr:['BROW_ANGRY','EYE_ANGRY','MOUTH_NEUTRAL'] },
+    { id:'M06', label:'M06 — Corduroy (Curly Mid-Taper)',       tex:'textures/men/M06.png', hairStyle:'m_curly_taper',       hairBase:'#6b3826', hairLight:'#9e5b42', hairDark:'#401e12', skin:'#e8ceb0', skinShadow:'#c2a482', expr:['BROW_HAPPY','EYE_HAPPY','MOUTH_SUSPICIOUS'] },
+    { id:'M07', label:'M07 — Black Leather (Quiff Pompadour)',  tex:'textures/men/M07.png', hairStyle:'m_quiff_pompadour',   hairBase:'#1d1c24', hairLight:'#464454', hairDark:'#0e0d12', skin:'#e8be96', skinShadow:'#bf9165', expr:['BROW_ANGRY','EYE_NEUTRAL','MOUTH_SUSPICIOUS'] },
+    { id:'M08', label:'M08 — Brown Tweed (Classic Comb-Over)',  tex:'textures/men/M08.png', hairStyle:'m_classic_combover',  hairBase:'#8f7154', hairLight:'#bf9e7c', hairDark:'#5c4630', skin:'#fcf1e6', skinShadow:'#dec9b6', expr:['BROW_SUSPICIOUS','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'M09', label:'M09 — Tweed & Trim (Scholarly Sweep)',   tex:'textures/men/M09.png', hairStyle:'m_scholar_sweep',     hairBase:'#4a2821', hairLight:'#78473d', hairDark:'#2b140f', skin:'#e3be98', skinShadow:'#ba926a', expr:['BROW_NEUTRAL','EYE_SUSPICIOUS','MOUTH_SUSPICIOUS'] },
+    { id:'M10', label:'M10 — Sport Zipper (Sporty Fringe)',     tex:'textures/men/M10.png', hairStyle:'m_sporty_fringe',     hairBase:'#1c2233', hairLight:'#3e4969', hairDark:'#0d101a', skin:'#edd0a6', skinShadow:'#c7a473', expr:['BROW_HAPPY','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'M11', label:'M11 — Biker Zipper (Brushed-Back Crop)', tex:'textures/men/M11.png', hairStyle:'m_biker_crop',        hairBase:'#18171c', hairLight:'#3b3945', hairDark:'#0a090d', skin:'#cfa078', skinShadow:'#a3754e', expr:['BROW_ANGRY','EYE_ANGRY','MOUTH_ANGRY'] },
+    { id:'M12', label:'M12 — Geometric Camo (Tactical Buzz)',   tex:'textures/men/M12.png', hairStyle:'m_tactical_buzz',     hairBase:'#303330', hairLight:'#555955', hairDark:'#191c19', skin:'#a87452', skinShadow:'#7d4f32', expr:['BROW_ANGRY','EYE_SUSPICIOUS','MOUTH_NEUTRAL'] },
+    { id:'M13', label:'M13 — Green Velvet Tux (Center Wave)',   tex:'textures/men/M13.png', hairStyle:'m_center_wave',       hairBase:'#291f1d', hairLight:'#54433f', hairDark:'#140d0c', skin:'#fceee6', skinShadow:'#dec7ba', expr:['BROW_SUSPICIOUS','EYE_HAPPY','MOUTH_SUSPICIOUS'] },
+    { id:'M14', label:'M14 — Maroon Polo (Ivy League Crop)',    tex:'textures/men/M14.png', hairStyle:'m_ivy_league',        hairBase:'#614635', hairLight:'#916e57', hairDark:'#3b281c', skin:'#ebd0a9', skinShadow:'#c4a376', expr:['BROW_NEUTRAL','EYE_HAPPY','MOUTH_HAPPY'] },
+    { id:'M15', label:'M15 — Maroon Polo Alt (Tapered Sweep)',  tex:'textures/men/M15.png', hairStyle:'m_tapered_sweep',     hairBase:'#3d2a24', hairLight:'#6b4e45', hairDark:'#211511', skin:'#d9a77e', skinShadow:'#b07d54', expr:['BROW_SUSPICIOUS','EYE_NEUTRAL','MOUTH_NEUTRAL'] },
+    { id:'M16', label:'M16 — Slate Twill (Messy Textured)',     tex:'textures/men/M16.png', hairStyle:'m_messy_crop',        hairBase:'#5e5954', hairLight:'#8c857e', hairDark:'#383430', skin:'#f7efe9', skinShadow:'#d9cac0', expr:['BROW_HAPPY','EYE_NEUTRAL','MOUTH_SUSPICIOUS'] },
+    { id:'M17', label:'M17 — Preppy Sheet (Crisp Preppy Part)', tex:'textures/men/M17.png', hairStyle:'m_preppy_part',       hairBase:'#473123', hairLight:'#755540', hairDark:'#291a11', skin:'#e8ceb0', skinShadow:'#c2a482', expr:['BROW_NEUTRAL','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'M18', label:'M18 — Skater Sheet (Wind-Swept Fringe)', tex:'textures/men/M18.png', hairStyle:'m_skater_fringe',     hairBase:'#b5985e', hairLight:'#e0c589', hairDark:'#7d6535', skin:'#fcf1e6', skinShadow:'#dec9b6', expr:['BROW_HAPPY','EYE_HAPPY','MOUTH_HAPPY'] },
+    { id:'M19', label:'M19 — Burgundy Tux (Low Burst Fade)',    tex:'textures/men/M19.png', hairStyle:'m_burst_fade',        hairBase:'#3b2820', hairLight:'#694b3e', hairDark:'#1f130e', skin:'#b07c58', skinShadow:'#855637', expr:['BROW_ANGRY','EYE_NEUTRAL','MOUTH_HAPPY'] },
+    { id:'M20', label:'M20 — Cotton Trench (Layered Mop)',      tex:'textures/men/M20.png', hairStyle:'m_layered_mop',       hairBase:'#423936', hairLight:'#6e625e', hairDark:'#241e1c', skin:'#f2dec4', skinShadow:'#ceb494', expr:['BROW_NEUTRAL','EYE_HAPPY','MOUTH_SUSPICIOUS'] }
+  ];
+
+  const PUPPETS = {
+    swordsman: { robeBase:'#4f0f1e', robeDark:'#2c0710', sash:'#151418', skin:'#fdf6ee', skinShadow:'#dfd1c5', shoe:'#241822', style:'pill', gender:'classic' },
+    chef:      { robeBase:'#f8fafc', robeDark:'#e2e8f0', sash:'#1e1d24', skin:'#fdf6ee', skinShadow:'#dfd1c5', shoe:'#241822', style:'pill', gender:'classic' },
+    emperador: { robeBase:'#f6d845', robeDark:'#c9a11e', sash:'#d63f38', skin:'#fdf4f1', skinShadow:'#dfc8c3', shoe:'#f6d845', style:'robe', gender:'classic' }
+  };
+
+  const TEXTURE_CACHE = {};
+  function registerCast(list, gender) {
+    const grp = document.createElement('optgroup');
+    grp.label = gender === 'female' ? '── 20 Female Characters (F01–F20) ──' : '── 20 Male Characters (M01–M20) ──';
+    for (const c of list) {
+      PUPPETS[c.id] = {
+        robeBase: '#3a3f4a', robeDark: '#232730', sash: '#1f232b',
+        skin: c.skin, skinShadow: c.skinShadow, shoe: '#241822',
+        style: 'pill', gender, hairStyle: c.hairStyle,
+        hairBase: c.hairBase, hairLight: c.hairLight, hairDark: c.hairDark,
+        accent: c.accent || '#e5e7eb', texUrl: c.tex, expr: c.expr
+      };
+      const img = new Image();
+      img.src = c.tex;
+      TEXTURE_CACHE[c.id] = img;
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.label;
+      grp.appendChild(opt);
+    }
+    return grp;
+  }
+
+  // Populate #puppetSelect with Classic v3 + 20 Female + 20 Male
+  (() => {
+    const classicGrp = document.createElement('optgroup');
+    classicGrp.label = '── Classic v3 Cast ──';
+    for (const [val, txt] of [['swordsman','SWORDSMAN (Bucket Hat & Tuxedo)'],['chef','CHEF (White Tunic & Toque)'],['emperador','EMPERADOR (Long Robe)']]) {
+      const opt = document.createElement('option');
+      opt.value = val; opt.textContent = txt;
+      classicGrp.appendChild(opt);
+    }
+    puppetSelect.appendChild(classicGrp);
+    puppetSelect.appendChild(registerCast(FEMALE_ROSTER, 'female'));
+    puppetSelect.appendChild(registerCast(MALE_ROSTER, 'male'));
+    puppetSelect.value = 'F01';
+  })();
+
+  const state = {
+    torsoTurn: -0.08, headLookX: -0.08, bodyDesignSlideX: -0.08, crownSlideX: -0.08, crownSlideY: 0.0,
+    clothesOnCylinder: true, innerRimHighlight: true, autoStoryGaze: false, showHair: true, idleActive: true,
+    puppet: 'F01', gestureStart: -1, time: 0, frame: 0, isBlinking: false,
+    useModularFace: true, mobileExaggeration: 1.32,
+    fromParts: { brow: 'BROW_HAPPY', eye: 'EYE_NEUTRAL', mouth: 'MOUTH_HAPPY' },
+    toParts:   { brow: 'BROW_HAPPY', eye: 'EYE_NEUTRAL', mouth: 'MOUTH_HAPPY' },
+    faceTransFrame: 18, // Calibrated damped spring (18f / 0.60s, expression-change ONLY)
+    gazeTestActive: false, gazePrev: 0, gazeTarget: 0.75, gazeTriggerFrame: 0
+  };
+
+  function clampCrownY(v) { return Math.max(MIN_CROWN_Y, Math.min(MAX_CROWN_Y, v)); }
+  function paintTrack(input) {
+    const min = parseFloat(input.min), max = parseFloat(input.max), val = parseFloat(input.value);
+    const pct = ((val - min) / (max - min)) * 100;
+    input.style.background = `linear-gradient(to right, #1d8cf8 0%, #1d8cf8 ${pct}%, #374151 ${pct}%, #374151 100%)`;
+  }
+  function updateSliderTrack() {
+    paintTrack(torsoTurnInput); torsoTurnVal.textContent = `${state.torsoTurn >= 0 ? ' ' : ''}${state.torsoTurn.toFixed(2)} rad`;
+    paintTrack(headLookInput); headLookVal.textContent = state.headLookX.toFixed(2);
+    paintTrack(bodySlideInput); bodySlideVal.textContent = state.bodyDesignSlideX.toFixed(2);
+    paintTrack(crownSlideInput); crownSlideVal.textContent = state.crownSlideX.toFixed(2);
+    paintTrack(crownSlideYInput); crownSlideYVal.textContent = state.crownSlideY.toFixed(2);
+    paintTrack(mobileExagSlider); mobileExagVal.textContent = `${state.mobileExaggeration.toFixed(2)}x`;
+  }
+  function bindToggle(el, key) {
+    const flip = () => { state[key] = !state[key]; el.classList.toggle('on', state[key]); el.setAttribute('aria-checked', String(state[key])); };
+    el.addEventListener('click', flip);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+  }
+  bindToggle(cylToggle, 'clothesOnCylinder');
+  bindToggle(idleToggle, 'idleActive');
+  bindToggle(rimToggle, 'innerRimHighlight');
+  bindToggle(autoGazeToggle, 'autoStoryGaze');
+  bindToggle(hairToggle, 'showHair');
+  bindToggle(modularFaceToggle, 'useModularFace');
+
+  function triggerFaceTransition(nextBrow, nextEye, nextMouth) {
+    if (state.toParts.brow === nextBrow && state.toParts.eye === nextEye && state.toParts.mouth === nextMouth) return;
+    state.fromParts = { ...state.toParts };
+    state.toParts = { brow: nextBrow, eye: nextEye, mouth: nextMouth };
+    state.faceTransFrame = 0;
+  }
+
+  function applyCharacterExpr(pKey) {
+    const p = PUPPETS[pKey];
+    if (!p || !p.expr) return;
+    const [b, e, m] = p.expr;
+    browPartSelect.value = b; eyePartSelect.value = e; mouthPartSelect.value = m;
+    const match = EXPRESSIONS_108.find((x) => x.brow === b && x.eye === e && x.mouth === m);
+    if (match) preset108Select.value = match.id;
+    triggerFaceTransition(b, e, m);
+  }
+
+  preset108Select.addEventListener('change', () => {
+    const ex = EXPRESSIONS_108.find((e) => e.id === preset108Select.value);
+    if (!ex) return;
+    browPartSelect.value = ex.brow; eyePartSelect.value = ex.eye; mouthPartSelect.value = ex.mouth;
+    triggerFaceTransition(ex.brow, ex.eye, ex.mouth);
+  });
+  [browPartSelect, eyePartSelect, mouthPartSelect].forEach((sel) => {
+    sel.addEventListener('change', () => {
+      triggerFaceTransition(browPartSelect.value, eyePartSelect.value, mouthPartSelect.value);
+      const match = EXPRESSIONS_108.find((e) => e.brow === browPartSelect.value && e.eye === eyePartSelect.value && e.mouth === mouthPartSelect.value);
+      if (match) preset108Select.value = match.id;
+    });
+  });
+  mobileExagSlider.addEventListener('input', () => { state.mobileExaggeration = parseFloat(mobileExagSlider.value); updateSliderTrack(); });
+  testGazeBtn.addEventListener('click', () => {
+    state.gazePrev = state.headLookX;
+    state.gazeTarget = state.headLookX >= 0 ? -0.68 : 0.68;
+    state.gazeTriggerFrame = state.frame * 0.5;
+    state.gazeTestActive = true;
+  });
+  torsoTurnInput.addEventListener('input', () => {
+    state.torsoTurn = parseFloat(torsoTurnInput.value);
+    if (linkLayers.checked) {
+      state.headLookX = state.torsoTurn; state.bodyDesignSlideX = state.torsoTurn; state.crownSlideX = state.torsoTurn;
+      headLookInput.value = String(state.headLookX); bodySlideInput.value = String(state.bodyDesignSlideX); crownSlideInput.value = String(state.crownSlideX);
+    }
+    updateSliderTrack();
+  });
+  headLookInput.addEventListener('input', () => { linkLayers.checked = false; state.headLookX = parseFloat(headLookInput.value); updateSliderTrack(); });
+  bodySlideInput.addEventListener('input', () => { linkLayers.checked = false; state.bodyDesignSlideX = parseFloat(bodySlideInput.value); updateSliderTrack(); });
+  crownSlideInput.addEventListener('input', () => { linkLayers.checked = false; state.crownSlideX = parseFloat(crownSlideInput.value); updateSliderTrack(); });
+  crownSlideYInput.addEventListener('input', () => { state.crownSlideY = clampCrownY(parseFloat(crownSlideYInput.value)); crownSlideYInput.value = String(state.crownSlideY); updateSliderTrack(); });
+  puppetSelect.addEventListener('change', () => { state.puppet = puppetSelect.value; applyCharacterExpr(state.puppet); });
+  gestureBtn.addEventListener('click', () => { state.gestureStart = state.time; });
+  resetBtn.addEventListener('click', () => {
+    state.torsoTurn = -0.08; state.headLookX = -0.08; state.bodyDesignSlideX = -0.08; state.crownSlideX = -0.08; state.crownSlideY = 0.0;
+    state.autoStoryGaze = false; autoGazeToggle.classList.remove('on'); linkLayers.checked = true;
+    torsoTurnInput.value = '-0.08'; headLookInput.value = '-0.08'; bodySlideInput.value = '-0.08'; crownSlideInput.value = '-0.08'; crownSlideYInput.value = '0';
+    updateSliderTrack();
+  });
+  tabProps.addEventListener('click', () => {
+    tabProps.className = 'pb-2.5 text-white border-b-2 border-[#1d8cf8] transition-colors';
+    tabRenders.className = 'pb-2.5 text-[#7d8590] hover:text-[#c7cdd6] border-b-2 border-transparent transition-colors';
+    panelProps.classList.remove('hidden'); panelRenders.classList.add('hidden');
+  });
+  tabRenders.addEventListener('click', () => {
+    tabRenders.className = 'pb-2.5 text-white border-b-2 border-[#1d8cf8] transition-colors';
+    tabProps.className = 'pb-2.5 text-[#7d8590] hover:text-[#c7cdd6] border-b-2 border-transparent transition-colors';
+    panelRenders.classList.remove('hidden'); panelProps.classList.add('hidden');
+  });
+  renderBtn.addEventListener('click', () => {
+    const dataUrl = canvas.toDataURL('image/png');
+    const card = document.createElement('div');
+    card.className = 'rounded-lg overflow-hidden border border-[#2f3540] bg-[#121418]';
+    card.innerHTML = `<img src="${dataUrl}" alt="Rendered puppet snapshot" class="w-full h-auto block"><div class="px-2.5 py-1.5 flex items-center justify-between text-[11px] text-[#9ca3af] mono"><span>${state.puppet.toUpperCase()}</span><span>${state.torsoTurn.toFixed(2)} rad</span></div>`;
+    rendersList.prepend(card);
+    toast.style.opacity = '1'; setTimeout(() => { toast.style.opacity = '0'; }, 1400);
+  });
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(300, Math.floor(rect.height * dpr));
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // --- Bezier Head & Torso Contours ---
+  function drawNormalizedBezier(ctx, segs, ox, oy, sx, sy, asymX = 0) {
+    if (!segs || !segs.length) return;
+    ctx.beginPath();
+    const p0 = segs[0].p;
+    ctx.moveTo(ox + (p0[0] + asymX * p0[1]) * sx, oy + p0[1] * sy);
+    for (let i = 0; i < segs.length; i++) {
+      const a = segs[i], b = segs[(i + 1) % segs.length];
+      ctx.bezierCurveTo(
+        ox + (a.out[0] + asymX * a.out[1]) * sx, oy + a.out[1] * sy,
+        ox + (b.in[0]  + asymX * b.in[1])  * sx, oy + b.in[1]  * sy,
+        ox + (b.p[0]   + asymX * b.p[1])   * sx, oy + b.p[1]   * sy
+      );
+    }
+    ctx.closePath();
+  }
+
+  const HEAD_BASE = [
+    { p:[ 0.02,-0.92], in:[-0.36,-0.93], out:[ 0.42,-0.91] },
+    { p:[ 0.84,-0.50], in:[ 0.68,-0.80], out:[ 1.02,-0.22] },
+    { p:[ 1.08, 0.14], in:[ 1.12,-0.06], out:[ 1.05, 0.44] },
+    { p:[ 0.62, 0.76], in:[ 0.88, 0.60], out:[ 0.34, 0.92] },
+    { p:[-0.03, 0.98], in:[ 0.22, 0.98], out:[-0.28, 0.96] },
+    { p:[-0.66, 0.74], in:[-0.42, 0.90], out:[-0.90, 0.56] },
+    { p:[-1.06, 0.10], in:[-1.04, 0.40], out:[-1.08,-0.14] },
+    { p:[-0.78,-0.54], in:[-0.96,-0.26], out:[-0.62,-0.84] }
+  ];
+  function makeHeadProfile(sx, sy, leftBias=0, cheek=0, jaw=0) {
+    return HEAD_BASE.map((q, i) => {
+      const tweak = (v, handle) => {
+        let x = v[0] * sx, y = v[1] * sy;
+        if (i === 2 || i === 6) x += (i === 2 ? cheek : -cheek) * (handle === 'p' ? 1 : 0.72);
+        if (i === 3 || i === 5) x += (i === 3 ? jaw : -jaw) * (handle === 'p' ? 1 : 0.65);
+        if (x < 0) x += leftBias;
+        return [x, y];
+      };
+      return { p: tweak(q.p, 'p'), in: tweak(q.in, 'in'), out: tweak(q.out, 'out') };
+    });
+  }
+  const HEAD_PROFILES = {
+    swordsman: { rx:1.06, ry:1.02, contour:makeHeadProfile(1.06,1.02,-0.018,0.022,0.014) },
+    chef:      { rx:1.06, ry:1.02, contour:makeHeadProfile(1.06,1.02,-0.018,0.022,0.014) },
+    emperador: { rx:1.00, ry:1.00, contour:makeHeadProfile(1.00,1.00,-0.018,0.018,0.012) },
+    female:    { rx:1.03, ry:1.00, contour:makeHeadProfile(1.03,1.00,-0.014,0.024,0.008) },
+    male:      { rx:1.06, ry:1.02, contour:makeHeadProfile(1.06,1.02,-0.018,0.020,0.016) }
+  };
+
+  const TORSO_PILL = {
+    anchors:{shL:[-0.30,-0.405],shR:[0.31,-0.395],hipL:[-0.30,0.445],hipR:[0.31,0.445]},
+    segs:[
+      {p:[-0.26,-0.49],in:[-0.37,-0.45],out:[-0.08,-0.53]},
+      {p:[0.27,-0.48],in:[0.09,-0.53],out:[0.38,-0.41]},
+      {p:[0.46,-0.10],in:[0.44,-0.30],out:[0.48,0.12]},
+      {p:[0.39,0.40],in:[0.47,0.24],out:[0.25,0.51]},
+      {p:[0.01,0.52],in:[0.16,0.53],out:[-0.18,0.51]},
+      {p:[-0.40,0.39],in:[-0.27,0.50],out:[-0.48,0.22]},
+      {p:[-0.45,-0.12],in:[-0.48,0.10],out:[-0.42,-0.32]}
+    ]
+  };
+  const TORSO_ROBE = {
+    anchors:{shL:[-0.30,-0.405],shR:[0.31,-0.395],hipL:[-0.34,0.435],hipR:[0.35,0.445]},
+    segs:[
+      {p:[-0.27,-0.49],in:[-0.38,-0.45],out:[-0.09,-0.53]},
+      {p:[0.28,-0.48],in:[0.09,-0.53],out:[0.40,-0.42]},
+      {p:[0.51,-0.05],in:[0.47,-0.27],out:[0.55,0.16]},
+      {p:[0.49,0.42],in:[0.55,0.27],out:[0.31,0.53]},
+      {p:[0.00,0.54],in:[0.18,0.55],out:[-0.20,0.53]},
+      {p:[-0.51,0.42],in:[-0.31,0.53],out:[-0.56,0.25]},
+      {p:[-0.48,-0.08],in:[-0.54,0.14],out:[-0.43,-0.30]}
+    ]
+  };
+
+  function getTorsoContour() { return PUPPETS[state.puppet]?.style === 'robe' ? TORSO_ROBE : TORSO_PILL; }
+  function getHeadProfile() {
+    const p = PUPPETS[state.puppet];
+    if (HEAD_PROFILES[state.puppet]) return HEAD_PROFILES[state.puppet];
+    return p?.gender === 'female' ? HEAD_PROFILES.female : HEAD_PROFILES.male;
+  }
+  function contourPointAtY(segs, targetY, side) {
+    let best = null, bestError = Infinity;
+    const cubic = (a,b,c,d,t) => { const mt = 1-t; return mt*mt*mt*a + 3*mt*mt*t*b + 3*mt*t*t*c + t*t*t*d; };
+    for (let i = 0; i < segs.length; i++) {
+      const a = segs[i], b = segs[(i+1) % segs.length];
+      for (let j = 0; j <= 100; j++) {
+        const t = j/100;
+        const x = cubic(a.p[0],a.out[0],b.in[0],b.p[0],t), y = cubic(a.p[1],a.out[1],b.in[1],b.p[1],t);
+        if ((side < 0 && x > 0.015) || (side > 0 && x < -0.015)) continue;
+        const error = Math.abs(y - targetY);
+        if (error < bestError) { bestError = error; best = [x, y]; }
+      }
+    }
+    return best || [side * 0.3, targetY];
+  }
+  function getTorsoAttachment(kind, side) {
+    const spec = getTorsoContour();
+    const fb = side < 0 ? (kind === 'shoulder' ? spec.anchors.shL : spec.anchors.hipL) : (kind === 'shoulder' ? spec.anchors.shR : spec.anchors.hipR);
+    return contourPointAtY(spec.segs, fb[1], side);
+  }
+  function handHeadPath(ctx, cx, cy, rx, ry, turn) { drawNormalizedBezier(ctx, getHeadProfile().contour, cx, cy, rx, ry, turn * 0.035); }
+  function handTorsoPath(ctx, w, h) { drawNormalizedBezier(ctx, getTorsoContour().segs, 0, 0, w, h, 0); }
+
+  function getGestureOffset(t) {
+    if (state.gestureStart < 0) return 0;
+    const dt = t - state.gestureStart;
+    if (dt > 1.15) { state.gestureStart = -1; return 0; }
+    if (dt < 0.22) return -Math.sin((dt / 0.22) * Math.PI) * 0.22;
+    if (dt < 0.62) return Math.sin(((dt - 0.22) / 0.40) * Math.PI * 0.85) * 1.15;
+    const p = (dt - 0.62) / 0.53;
+    return Math.cos(p * Math.PI * 1.5) * Math.exp(-p * 3.5) * 0.55;
+  }
+
+  const PIPE_ARM_FLEX = 0.52, PIPE_LEG_FLEX = 0.45;
+  function solve2BoneIK2D(sx, sy, tx, ty, L1, L2, bendSign) {
+    const dx = tx - sx, dy = ty - sy, raw = Math.hypot(dx, dy);
+    const dist = Math.max(Math.abs(L1 - L2) + 4, Math.min((L1 + L2) * 0.985, raw));
+    const ux = raw > 1e-5 ? dx / raw : 0, uy = raw > 1e-5 ? dy / raw : 1;
+    const a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist);
+    const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    return { start:{x:sx,y:sy}, mid:{x:sx+ux*a+(-uy*bendSign)*h, y:sy+uy*a+(ux*bendSign)*h}, end:{x:sx+ux*dist, y:sy+uy*dist} };
+  }
+  function drawSoftPipeLimb(ctx, ik, radius, flex, flexScale, tipType, side, footAngle = 0) {
+    const ctrlX = (ik.start.x + ik.end.x) * 0.5 + (ik.mid.x - (ik.start.x + ik.end.x) * 0.5) * (1.0 + flex * flexScale);
+    const ctrlY = (ik.start.y + ik.end.y) * 0.5 + (ik.mid.y - (ik.start.y + ik.end.y) * 0.5) * (1.0 + flex * flexScale);
+    ctx.save(); ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = radius * 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.arc(ik.start.x, ik.start.y, radius * 1.04, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(ik.start.x, ik.start.y); ctx.quadraticCurveTo(ctrlX, ctrlY, ik.end.x, ik.end.y); ctx.stroke();
+    if (tipType === 'hand') { ctx.beginPath(); ctx.arc(ik.end.x, ik.end.y, radius * 2.25, 0, Math.PI * 2); ctx.fill(); }
+    else if (tipType === 'foot') {
+      const fx = ik.end.x + Math.cos(footAngle) * side * radius * 3.8, fy = ik.end.y + Math.sin(footAngle) * radius * 0.95;
+      ctx.beginPath(); ctx.arc(ik.end.x, ik.end.y, radius * 1.08, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(ik.end.x, ik.end.y); ctx.lineTo(fx, fy); ctx.stroke();
+      ctx.beginPath(); ctx.arc(fx, fy, radius * 1.12, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // --- Classic Patterns (Swordsman, Chef, Emperador) + Cylindrical PNG Torso Wrap (F01-F20, M01-M20) ---
+  function drawSwordsmanPattern(ctx, w, h, slideX, scaleX) {
+    ctx.save(); ctx.fillStyle = '#4f0f1e'; ctx.fillRect(-w*0.7,-h*0.6,w*1.4,h*0.76);
+    ctx.fillStyle = '#151418'; ctx.fillRect(-w*0.7,h*0.30,w*1.4,h*0.36);
+    const cumbY = h*0.14, cumbH = h*0.17;
+    ctx.fillStyle = '#222128'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillRect(-w*0.7,cumbY,w*1.4,cumbH);
+    ctx.translate(slideX,0); ctx.scale(scaleX,1);
+    ctx.fillStyle = '#faf9fc'; ctx.beginPath(); ctx.moveTo(-w*0.19,-h*0.56); ctx.lineTo(w*0.19,-h*0.56); ctx.lineTo(0,-h*0.08); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1d1c24'; ctx.beginPath(); ctx.roundRect(-w*0.13,-h*0.48,w*0.26,h*0.08,4); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function drawChefPattern(ctx, w, h, slideX, scaleX) {
+    ctx.save(); ctx.fillStyle = '#fcfdff'; ctx.fillRect(-w*0.7,-h*0.6,w*1.4,h*0.78);
+    ctx.fillStyle = '#25262c'; ctx.fillRect(-w*0.7,h*0.14,w*1.4,h*0.50);
+    ctx.translate(slideX,0); ctx.scale(scaleX,1);
+    ctx.fillStyle = '#1c1b22';
+    for (const ry of [-h*0.42,-h*0.28,-h*0.14,0]) for (const s of [-1,1]) { ctx.beginPath(); ctx.arc(s*w*0.10,ry,w*0.028,0,Math.PI*2); ctx.fill(); }
+    ctx.restore();
+  }
+  function drawEmperadorRobePattern(ctx, w, h, slideX, scaleX) {
+    ctx.save(); ctx.translate(slideX,0); ctx.scale(scaleX,1);
+    ctx.strokeStyle = 'rgba(130,95,10,0.26)'; ctx.lineWidth = 2.5;
+    for (const px of [-w*0.28,-w*0.14,0,w*0.14,w*0.28]) { ctx.beginPath(); ctx.moveTo(px,h*0.08); ctx.lineTo(px*1.06,h*0.44); ctx.stroke(); }
+    ctx.fillStyle = '#264b91'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-w*0.34,-h*0.49); ctx.lineTo(-w*0.14,-h*0.49); ctx.lineTo(w*0.22,-h*0.22); ctx.lineTo(w*0.04,-h*0.16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); ctx.moveTo(w*0.28,-h*0.49); ctx.lineTo(w*0.08,-h*0.49); ctx.lineTo(-w*0.10,-h*0.32); ctx.lineTo(0,-h*0.26); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const my = -h*0.10, mr = w*0.23;
+    ctx.fillStyle = '#d93d35'; ctx.beginPath(); ctx.arc(0,my,mr,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2b58a3'; ctx.beginPath(); ctx.arc(0,my,mr*0.78,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#f7d646'; ctx.beginPath(); ctx.arc(0,my,mr*0.56,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#d63f38'; ctx.fillRect(-w*0.65,h*0.03,w*1.3,h*0.052); ctx.strokeRect(-w*0.65,h*0.03,w*1.3,h*0.052);
+    ctx.fillStyle = '#f7d646'; ctx.fillRect(-w*0.09,h*0.022,w*0.18,h*0.068); ctx.strokeRect(-w*0.09,h*0.022,w*0.18,h*0.068);
+    ctx.fillStyle = '#1e3a6e'; ctx.fillRect(-w*0.65,h*0.34,w*1.3,h*0.20);
+    ctx.restore();
+  }
+  function drawWrappedTexturePattern(ctx, pKey, w, h, slideX, scaleX) {
+    const img = TEXTURE_CACHE[pKey];
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    ctx.save();
+    ctx.translate(slideX, 0);
+    ctx.scale(scaleX, 1);
+    const drawW = w * 2.05, drawH = h * 1.10;
+    ctx.drawImage(img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+    ctx.restore();
+  }
+
+  // --- Classic Hats / Crowns ---
+  function drawCrown(ctx, hx, hy, hr, slideX, slideY = 0) {
+    const safeY = clampCrownY(slideY);
+    ctx.save();
+    const crownAnchorY = state.puppet === 'emperador' ? -0.68 : -1.00;
+    ctx.translate(hx + slideX * 0.45, hy + hr * crownAnchorY + safeY * hr * 0.85);
+    if (state.puppet === 'swordsman') {
+      ctx.fillStyle = '#6f7b48'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-hr*0.92,hr*0.04); ctx.quadraticCurveTo(-hr*0.86,-hr*0.56,-hr*0.42,-hr*0.62); ctx.lineTo(hr*0.42,-hr*0.62); ctx.quadraticCurveTo(hr*0.86,-hr*0.56,hr*0.92,hr*0.04); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#737f4b'; ctx.beginPath(); ctx.moveTo(-hr*0.98,hr*0.19); ctx.quadraticCurveTo(0,hr*0.30,hr*0.98,hr*0.19); ctx.lineTo(hr*1.24,hr*0.46); ctx.quadraticCurveTo(0,hr*0.60,-hr*1.24,hr*0.46); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (state.puppet === 'chef') {
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0,-hr*0.52,hr*0.88,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(-hr*0.78,-hr*0.02,hr*1.56,hr*0.36,6); ctx.fill(); ctx.stroke();
+    } else if (state.puppet === 'emperador') {
+      ctx.fillStyle = '#d9b44a'; ctx.strokeStyle = INK; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0,8,hr*0.80,Math.PI,0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1d151b'; ctx.beginPath(); ctx.roundRect(-hr*1.04,-hr*0.84,hr*2.08,hr*0.34,4); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#c63b35'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(-hr*0.84,8); ctx.quadraticCurveTo(-hr*0.96,hr*0.72,-hr*0.94,hr*1.15); ctx.moveTo(hr*0.84,8); ctx.quadraticCurveTo(hr*0.96,hr*0.72,hr*0.94,hr*1.15); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // --- Scalp-Wrapped Non-Sticker Hair Engine (40 Distinct Styles!) ---
+  // Back hair is drawn UNCLIPPED behind the skull (skull masks inner edge -> wraps temples & neck).
+  // Front hair is drawn CLIPPED inside the skull with curved strand highlights & fringe ink.
+  function drawHairBackForChar(ctx, cx, cy, hr, headTurn, pal) {
+    const style = pal.hairStyle;
+    if (!style) return;
+    ctx.save();
+    ctx.translate(cx + headTurn * hr * 0.18, cy);
+    const g = ctx.createLinearGradient(-hr, -hr, hr, hr * 0.8);
+    g.addColorStop(0, pal.hairDark); g.addColorStop(0.45, pal.hairBase); g.addColorStop(1, pal.hairDark);
+    ctx.fillStyle = g; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(3, hr * 0.036); ctx.lineJoin = 'round';
+
+    const drawBaseCap = (topR = 1.07, sideW = 1.08, dropL = 0.36, dropR = 0.42) => {
+      ctx.beginPath();
+      ctx.moveTo(-0.92 * hr, -0.16 * hr);
+      ctx.bezierCurveTo(-1.10 * hr, -0.72 * hr, -0.60 * hr, -topR * hr, 0.02 * hr, -topR * hr);
+      ctx.bezierCurveTo(0.68 * hr, -topR * hr, sideW * hr, -0.62 * hr, sideW * hr, -0.10 * hr);
+      ctx.bezierCurveTo(sideW * hr, 0.14 * hr, 1.02 * hr, dropR * 0.85 * hr, 0.90 * hr, dropR * hr);
+      ctx.bezierCurveTo(0.76 * hr, dropR * 0.55 * hr, 0.78 * hr, 0.12 * hr, 0.76 * hr, -0.02 * hr);
+      ctx.bezierCurveTo(-0.78 * hr, 0.12 * hr, -0.78 * hr, dropL * 0.55 * hr, -0.90 * hr, dropL * hr);
+      ctx.bezierCurveTo(-1.04 * hr, dropL * 0.65 * hr, -1.06 * hr, -0.02 * hr, -0.92 * hr, -0.16 * hr);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    };
+
+    if (style === 'f_high_ponytail') {
+      ctx.beginPath(); ctx.moveTo(0.15*hr,-1.0*hr); ctx.bezierCurveTo(0.85*hr,-1.45*hr, 1.48*hr,-0.75*hr, 1.25*hr,0.55*hr);
+      ctx.quadraticCurveTo(0.95*hr,0.20*hr, 0.78*hr,-0.55*hr); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.ellipse(0.28*hr,-1.02*hr,0.20*hr,0.11*hr,0.4,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      drawBaseCap(1.06, 1.06, 0.28, 0.30);
+    } else if (style === 'f_space_buns') {
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s*0.82*hr,-0.88*hr,0.34*hr,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+      drawBaseCap(1.05, 1.07, 0.34, 0.34);
+    } else if (style === 'f_low_pigtails') {
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(s*0.85*hr,0.18*hr); ctx.bezierCurveTo(s*1.28*hr,0.35*hr, s*1.32*hr,1.15*hr, s*0.98*hr,1.38*hr);
+        ctx.quadraticCurveTo(s*0.78*hr,0.95*hr, s*0.76*hr,0.35*hr); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      drawBaseCap(1.06, 1.08, 0.38, 0.38);
+    } else if (style === 'f_braided_crown' || style === 'f_chignon_bun' || style === 'f_claw_clip') {
+      if (style === 'f_chignon_bun') { ctx.beginPath(); ctx.arc(0,-1.18*hr,0.34*hr,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+      else if (style === 'f_claw_clip') {
+        ctx.beginPath(); ctx.ellipse(0.45*hr,-0.98*hr,0.32*hr,0.22*hr,0.35,0,Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.roundRect(0.20*hr,-1.12*hr,0.30*hr,0.16*hr,4); ctx.fill(); ctx.stroke();
+      } else {
+        for (let a = -0.8; a <= 0.8; a += 0.28) { ctx.beginPath(); ctx.arc(Math.sin(a)*0.92*hr,-Math.cos(a)*1.08*hr,0.16*hr,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+      }
+      ctx.fillStyle = g; drawBaseCap(1.06, 1.07, 0.30, 0.30);
+    } else if (style === 'f_dutch_braids') {
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(s*0.92*hr,(0.32+k*0.26)*hr,0.16*hr,0.18*hr,s*0.15,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+      }
+      drawBaseCap(1.06, 1.08, 0.36, 0.36);
+    } else if (style === 'f_side_waves' || style === 'f_side_cascade' || style === 'f_voluminous_blow' || style === 'f_curtain_bangs' || style === 'f_hime_cut' || style === 'f_halfup_braid' || style === 'f_retro_flip' || style === 'f_collarbone_crop') {
+      const flare = (style === 'f_retro_flip') ? 1.32 : (style === 'f_voluminous_blow' ? 1.24 : 1.12);
+      const len = (style === 'f_collarbone_crop' || style === 'f_retro_flip') ? 0.92 : 1.28;
+      ctx.beginPath();
+      ctx.moveTo(-1.02*hr,-0.22*hr);
+      ctx.bezierCurveTo(-1.14*hr,-0.80*hr,-0.62*hr,-1.10*hr,0.02*hr,-1.08*hr);
+      ctx.bezierCurveTo(0.70*hr,-1.06*hr,1.15*hr,-0.72*hr,1.12*hr,-0.10*hr);
+      ctx.bezierCurveTo(1.22*hr,0.45*hr,flare*hr,len*0.82*hr,0.92*hr,len*hr);
+      ctx.lineTo(-0.92*hr,len*hr);
+      ctx.bezierCurveTo(-flare*hr,len*0.82*hr,-1.20*hr,0.45*hr,-1.02*hr,-0.22*hr);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (style === 'f_french_bob' || style === 'f_asym_lob' || style === 'f_finger_waves' || style === 'f_textured_shag' || style === 'f_pin_curls') {
+      const rDrop = style === 'f_asym_lob' ? 0.95 : 0.65;
+      drawBaseCap(1.08, 1.12, 0.58, rDrop);
+    } else if (style === 'm_high_fade' || style === 'm_tactical_buzz' || style === 'm_burst_fade') {
+      drawBaseCap(1.03, 1.03, 0.14, 0.16);
+    } else if (style === 'm_quiff_pompadour' || style === 'm_slick_undercut') {
+      drawBaseCap(1.12, 1.05, 0.18, 0.22);
+    } else if (style === 'm_curly_taper' || style === 'm_layered_mop' || style === 'm_skater_fringe') {
+      drawBaseCap(1.10, 1.11, 0.40, 0.44);
+    } else {
+      drawBaseCap(1.06, 1.07, 0.28, 0.34);
+    }
+    ctx.restore();
+  }
+
+  function drawHairFrontForChar(ctx, hr, pal) {
+    const style = pal.hairStyle;
+    if (!style) return;
+    ctx.save();
+    const g = ctx.createLinearGradient(-0.3*hr, -1.0*hr, 0.4*hr, -0.25*hr);
+    g.addColorStop(0, pal.hairDark); g.addColorStop(0.48, pal.hairLight); g.addColorStop(1, pal.hairBase);
+    ctx.fillStyle = g; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2.8, hr * 0.032); ctx.lineJoin = 'round';
+
+    const drawSweptCap = (dir = 1, low = -0.24, notches = 2) => {
+      ctx.beginPath();
+      ctx.moveTo(-0.96*hr,-0.42*hr);
+      ctx.bezierCurveTo(-1.02*hr,-0.82*hr,-0.52*hr,-1.04*hr,0,-1.04*hr);
+      ctx.bezierCurveTo(0.55*hr,-1.04*hr,1.02*hr,-0.78*hr,1.00*hr,-0.30*hr);
+      if (notches === 0) {
+        ctx.quadraticCurveTo(0, low * hr, -0.96*hr,-0.42*hr);
+      } else if (notches === 1) {
+        ctx.quadraticCurveTo(0.42*hr,(low-0.10)*hr, 0.04*hr*dir,(low-0.02)*hr);
+        ctx.quadraticCurveTo(-0.48*hr,-0.26*hr,-0.96*hr,-0.42*hr);
+      } else {
+        ctx.quadraticCurveTo(0.68*hr,-0.12*hr,0.44*hr,(low-0.04)*hr);
+        ctx.quadraticCurveTo(0.22*hr,-0.12*hr,0.02*hr,(low-0.08)*hr);
+        ctx.quadraticCurveTo(-0.28*hr,-0.14*hr,-0.52*hr,-0.34*hr);
+        ctx.quadraticCurveTo(-0.74*hr,-0.24*hr,-0.96*hr,-0.42*hr);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    };
+
+    if (style === 'f_french_bob' || style === 'f_hime_cut') {
+      // Straight blunt/wispy bangs
+      ctx.beginPath(); ctx.moveTo(-0.96*hr,-0.42*hr); ctx.bezierCurveTo(-0.96*hr,-0.96*hr,0.96*hr,-0.96*hr,0.96*hr,-0.42*hr);
+      ctx.lineTo(0.52*hr,-0.44*hr); ctx.lineTo(0.36*hr,-0.34*hr); ctx.lineTo(0.05*hr,-0.44*hr); ctx.lineTo(-0.24*hr,-0.34*hr); ctx.lineTo(-0.56*hr,-0.44*hr);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (style === 'f_curtain_bangs' || style === 'm_center_wave') {
+      // Center-parted curtain swoop
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(0,-0.98*hr); ctx.bezierCurveTo(s*0.58*hr,-1.02*hr,s*1.04*hr,-0.65*hr,s*0.95*hr,-0.08*hr);
+        ctx.quadraticCurveTo(s*0.55*hr,-0.36*hr,0,-0.58*hr); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    } else if (style === 'm_quiff_pompadour' || style === 'm_slick_undercut') {
+      // Tall swept pomp/undercut
+      ctx.beginPath(); ctx.moveTo(-0.90*hr,-0.45*hr); ctx.bezierCurveTo(-0.85*hr,-1.18*hr,0.55*hr,-1.24*hr,0.95*hr,-0.42*hr);
+      ctx.quadraticCurveTo(0.20*hr,-0.58*hr,-0.90*hr,-0.45*hr); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (style === 'm_curly_taper' || style === 'f_pin_curls' || style === 'f_finger_waves') {
+      drawSweptCap(1, -0.34, 1);
+      for (let x = -0.68; x <= 0.68; x += 0.34) { ctx.beginPath(); ctx.arc(x*hr,-0.44*hr,0.22*hr,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+    } else if (style === 'm_tactical_buzz') {
+      drawSweptCap(1, -0.52, 0);
+    } else {
+      drawSweptCap(style.startsWith('m_') ? -1 : 1, style.startsWith('f_') ? -0.22 : -0.32, 2);
+    }
+
+    // Swept highlight strands inside scalp
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = Math.max(1.8, hr * 0.022); ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-0.68*hr,-0.68*hr); ctx.bezierCurveTo(-0.18*hr,-0.88*hr,0.46*hr,-0.76*hr,0.74*hr,-0.40*hr);
+    ctx.moveTo(-0.42*hr,-0.54*hr); ctx.bezierCurveTo(0.02*hr,-0.72*hr,0.46*hr,-0.60*hr,0.76*hr,-0.28*hr);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderFrame() {
+    const W = canvas.width, H = canvas.height, unit = Math.min(W, H);
+    const palette = PUPPETS[state.puppet] || PUPPETS.F01;
+
+    ctx.fillStyle = '#c99267'; ctx.fillRect(0, 0, W, H);
+    const breathe = state.idleActive ? Math.sin(state.time * 2.2) * unit * 0.006 : 0;
+    const sway = state.idleActive ? Math.sin(state.time * 1.1) * 0.025 : 0;
+    const gesture = getGestureOffset(state.time);
+
+    const detFrame30 = Math.floor(state.frame * 0.5);
+    const blinkScaleY = state.idleActive ? evaluatePeriodicBlink(detFrame30, FPS, 1, 3.0, 4.0) : 1.0;
+    state.isBlinking = blinkScaleY < 0.5;
+
+    let leadEyeOffset = 0, leadHeadOffset = 0;
+    if (state.gazeTestActive) {
+      const elapsed30 = (state.frame * 0.5) - state.gazeTriggerFrame;
+      const g = evaluateEyesFirstHeadFollow(state.gazePrev, state.gazeTarget, elapsed30, 4);
+      leadEyeOffset = g.eyeGazeX - state.headLookX;
+      leadHeadOffset = g.headTurnX - state.headLookX;
+      if (elapsed30 > 24) {
+        state.headLookX = state.gazeTarget; headLookInput.value = String(state.headLookX);
+        state.gazeTestActive = false; updateSliderTrack();
+      }
+    }
+
+    const isPill = palette.style === 'pill';
+    const torsoW = unit * (state.puppet === 'emperador' ? 0.174 : 0.168);
+    const torsoH = unit * (state.puppet === 'emperador' ? 0.355 : 0.282);
+    const autoLook = state.autoStoryGaze ? Math.sin(state.time * 0.9) * 0.55 : 0;
+    const headTurn = state.headLookX + leadHeadOffset + autoLook + sway;
+    const bodyTurn = state.bodyDesignSlideX + sway;
+    const crownTurn = state.crownSlideX + autoLook * 0.6 + sway;
+
+    const isBackView = Math.abs(headTurn * 1.65) > (96 * Math.PI) / 180;
+    backViewBadge.textContent = isBackView ? 'BACK (>96°)' : 'FRONT';
+    backViewBadge.className = isBackView
+      ? 'mono text-[10px] px-2 py-1 rounded bg-[#3b1d24] text-[#fda4af] border border-[#6e2b3a]'
+      : 'mono text-[10px] px-2 py-1 rounded bg-[#222730] text-[#9ca3af] border border-[#323844]';
+
+    const cx = W * 0.5, footY = H * 0.865;
+    const shadowGrad = ctx.createRadialGradient(cx + bodyTurn * 25, footY + 4, 8, cx + bodyTurn * 25, footY + 4, unit * 0.24);
+    shadowGrad.addColorStop(0, 'rgba(65, 38, 22, 0.34)'); shadowGrad.addColorStop(1, 'rgba(65, 38, 22, 0)');
+    ctx.fillStyle = shadowGrad; ctx.beginPath(); ctx.ellipse(cx + bodyTurn * 25, footY + 4, unit * 0.24, unit * 0.028, 0, 0, Math.PI * 2); ctx.fill();
+
+    const legH = isPill ? unit * 0.20 : 0;
+    const torsoCY = footY - legH - torsoH * 0.505 + breathe * 0.6;
+    const headR = unit * (state.puppet === 'emperador' ? 0.091 : 0.094);
+    const headProfile = getHeadProfile();
+    const headRX = headR * headProfile.rx, headRY = headR * headProfile.ry;
+    const headCY = torsoCY - torsoH * 0.5 - headRY * 0.72 + breathe;
+
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(8, unit * 0.018); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, torsoCY - torsoH * 0.44); ctx.lineTo(cx, headCY + headR * 0.80); ctx.stroke();
+
+    const pipeR = Math.max(3.6, headR * 0.055 * 0.92);
+    if (isPill) {
+      const weightShift = state.idleActive ? Math.sin(state.time * ((Math.PI * 2) / 3.0)) * unit * 0.005 : 0;
+      for (const side of [-1, 1]) {
+        const a = getTorsoAttachment('hip', side);
+        const hipX = cx + a[0] * torsoW * 0.72, hipY = torsoCY + a[1] * torsoH - unit * 0.02;
+        const footX = cx + side * (torsoW * 0.34) + weightShift * 0.3, fY = footY - pipeR;
+        const legSegLen = Math.max(unit * 0.11, Math.hypot(footX - hipX, fY - hipY) * 0.535);
+        drawSoftPipeLimb(ctx, solve2BoneIK2D(hipX, hipY, footX, fY, legSegLen, legSegLen, side * 0.24), pipeR, PIPE_LEG_FLEX, 0.36, 'foot', side, 0.18);
+      }
+    } else {
+      ctx.fillStyle = palette.shoe; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(3, unit * 0.006);
+      for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + side * torsoW * 0.36, footY - 3, torsoW * 0.15, torsoW * 0.085, side * -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    }
+
+    const armSegLen = torsoH * 0.31;
+    for (const side of [-1, 1]) {
+      const a = getTorsoAttachment('shoulder', side);
+      const shX = cx + a[0] * torsoW * 0.86, shY = torsoCY + a[1] * torsoH + breathe * 0.25;
+      const idleSway = state.idleActive ? Math.sin(state.time * 2.1 + side) * unit * 0.005 : 0;
+      const lift = side === 1 ? gesture * unit * 0.095 : gesture * unit * 0.022;
+      const handX = cx + side * (torsoW * 0.58) + idleSway, handY = shY + torsoH * 0.47 - lift * 1.15;
+      drawSoftPipeLimb(ctx, solve2BoneIK2D(shX, shY, handX, handY, armSegLen, armSegLen, -side * 0.55), pipeR, PIPE_ARM_FLEX, 0.42, 'hand', side, 0);
+    }
+
+    // Torso Cylinder + Wrap
+    const torsoScaleX = state.clothesOnCylinder ? 1 : Math.max(0.28, Math.abs(Math.cos(bodyTurn)));
+    const patternSlideX = state.clothesOnCylinder ? bodyTurn * torsoW * 0.48 : 0;
+    const patternScaleX = state.clothesOnCylinder ? Math.max(0.62, Math.cos(bodyTurn * 0.65)) : 1;
+
+    ctx.save(); ctx.translate(cx, torsoCY); ctx.scale(torsoScaleX, 1);
+    handTorsoPath(ctx, torsoW, torsoH); ctx.fillStyle = palette.robeBase; ctx.fill();
+    ctx.save(); handTorsoPath(ctx, torsoW, torsoH); ctx.clip();
+    if (state.puppet === 'swordsman') drawSwordsmanPattern(ctx, torsoW, torsoH, patternSlideX, patternScaleX);
+    else if (state.puppet === 'chef') drawChefPattern(ctx, torsoW, torsoH, patternSlideX, patternScaleX);
+    else if (state.puppet === 'emperador') drawEmperadorRobePattern(ctx, torsoW, torsoH, patternSlideX, patternScaleX);
+    else drawWrappedTexturePattern(ctx, state.puppet, torsoW, torsoH, patternSlideX, patternScaleX);
+
+    const lightShift = Math.sin(bodyTurn) * 0.25;
+    const bodyGrad = ctx.createLinearGradient(-torsoW * 0.6, 0, torsoW * 0.6, 0);
+    bodyGrad.addColorStop(0, 'rgba(30, 16, 26, 0.30)');
+    bodyGrad.addColorStop(Math.max(0.08, 0.28 + lightShift), 'rgba(255, 255, 255, 0.20)');
+    bodyGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+    bodyGrad.addColorStop(1, 'rgba(30, 16, 26, 0.38)');
+    ctx.fillStyle = bodyGrad; ctx.fillRect(-torsoW * 0.7, -torsoH * 0.6, torsoW * 1.4, torsoH * 1.2);
+    ctx.restore();
+
+    if (state.innerRimHighlight) {
+      ctx.save(); handTorsoPath(ctx, torsoW, torsoH); ctx.clip();
+      ctx.strokeStyle = 'rgba(255, 240, 200, 0.36)'; ctx.lineWidth = Math.max(5, unit * 0.011);
+      ctx.beginPath(); ctx.moveTo(-torsoW * 0.34, -torsoH * 0.44); ctx.quadraticCurveTo(-torsoW * 0.51, 0, -torsoW * 0.49, torsoH * 0.40); ctx.stroke();
+      ctx.restore();
+    }
+    handTorsoPath(ctx, torsoW, torsoH); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(4, unit * 0.009); ctx.stroke();
+    ctx.restore();
+
+    // Calibrated Damped Harmonic Spring (ONLY on expression change, 18 frames / 0.60s)
+    if (state.faceTransFrame < 18) state.faceTransFrame += 0.5;
+    let headScaleY = 1.0, headBounceY = 0, headTilt = 0, springMix = 1.0;
+    if (state.faceTransFrame < 18) {
+      const tSec = state.faceTransFrame / 30.0, zeta = 0.46, omegaN = 21.0;
+      const s = Math.sqrt(1 - zeta * zeta), omegaD = omegaN * s, env = Math.exp(-zeta * omegaN * tSec);
+      springMix = 1.0 - env * (Math.cos(omegaD * tSec) + (zeta / s) * Math.sin(omegaD * tSec));
+      const isExpand = FACE_PARTS.eyes[state.toParts.eye]?.wideRing || FACE_PARTS.mouths[state.toParts.mouth]?.shape === 'oh';
+      const pulse = env * Math.sin(omegaD * tSec) * 0.20 * (isExpand ? 1.0 : -1.0);
+      headScaleY = 1.0 + pulse; headBounceY = -pulse * headR * 0.45; headTilt = pulse * 0.45;
+    }
+    const headScaleX = 1.0 / Math.sqrt(Math.max(0.75, headScaleY));
+
+    ctx.save();
+    ctx.translate(cx, headCY + headBounceY);
+    ctx.scale(headScaleX, headScaleY);
+    ctx.rotate(headTilt);
+
+    // 1. REAR HAIR MASS (unclipped behind skull -> wraps temples naturally, zero sticker look!)
+    if (state.showHair && palette.hairStyle) {
+      drawHairBackForChar(ctx, 0, 0, headR, headTurn, palette);
+    }
+
+    // 2. SKULL BASE + RADIAL SHADING
+    const headBaseGrad = ctx.createRadialGradient(-headR*0.25 - headTurn*headR*0.25, -headR*0.25, headR*0.1, 0, 0, headR*1.18);
+    headBaseGrad.addColorStop(0, '#ffffff'); headBaseGrad.addColorStop(0.68, palette.skin); headBaseGrad.addColorStop(1, palette.skinShadow);
+    handHeadPath(ctx, 0, 0, headRX, headRY, headTurn); ctx.fillStyle = headBaseGrad; ctx.fill();
+
+    // 3. FACE & FRONT HAIR CLIPPED INSIDE SKULL
+    ctx.save(); handHeadPath(ctx, 0, 0, headRX - 2, headRY - 2, headTurn); ctx.clip();
+    const fGrad = ctx.createLinearGradient(-headR, 0, headR, 0);
+    fGrad.addColorStop(0, `rgba(60,35,50,${Math.max(0.05,0.14-headTurn*0.12).toFixed(2)})`);
+    fGrad.addColorStop(0.45, 'rgba(255,255,255,0)');
+    fGrad.addColorStop(1, `rgba(60,35,50,${Math.max(0.05,0.14+headTurn*0.12).toFixed(2)})`);
+    ctx.fillStyle = fGrad; ctx.fillRect(-headR*1.2, -headR*1.2, headR*2.4, headR*2.4);
+
+    ctx.save();
+    ctx.translate(headTurn * headR * 0.42, 0);
+    if (!isBackView) {
+      if (state.puppet === 'emperador') {
+        ctx.fillStyle = '#33242b';
+        ctx.beginPath(); ctx.arc(0, headR*0.12, headR*0.96, 0.22*Math.PI, 0.78*Math.PI);
+        ctx.lineTo(-headR*0.72, headR*0.48); ctx.quadraticCurveTo(0, headR*0.68, headR*0.72, headR*0.48); ctx.closePath(); ctx.fill();
+      }
+      if (state.useModularFace) {
+        const fLerp = (a, c) => a + (c - a) * springMix;
+        const browA = FACE_PARTS.eyebrows[state.fromParts.brow], browB = FACE_PARTS.eyebrows[state.toParts.brow];
+        const eyeA  = FACE_PARTS.eyes[state.fromParts.eye], eyeB  = FACE_PARTS.eyes[state.toParts.eye];
+        const mouthA = FACE_PARTS.mouths[state.fromParts.mouth], mouthB = FACE_PARTS.mouths[state.toParts.mouth];
+        const exag = state.mobileExaggeration, fScale = headR / 155;
+        const eyeLeadPx = Math.max(-0.24, Math.min(0.24, leadEyeOffset * 0.55)) * headR;
+
+        const eRx = fLerp(eyeA.rx, eyeB.rx) * fScale * (0.9 + 0.1 * exag);
+        const eRy = Math.max(1.5, fLerp(eyeA.ry, eyeB.ry) * fScale * blinkScaleY);
+        for (const side of [-1, 1]) {
+          const ex = side * 48 * fScale + eyeLeadPx, ey = 2 * fScale;
+          ctx.save(); ctx.translate(ex, ey);
+          if (eyeB.wideRing && blinkScaleY > 0.5) {
+            ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PLUM_INK; ctx.lineWidth = Math.max(2, 7 * fScale);
+            ctx.beginPath(); ctx.ellipse(0, 0, eRx * 1.15, eRy * 1.1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = PLUM_INK; ctx.beginPath(); ctx.arc(0, 0, Math.max(2, 8 * fScale), 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = PLUM_INK; ctx.beginPath(); ctx.ellipse(0, 0, eRx, eRy, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+        const browY = fLerp(browA.yOffset, browB.yOffset) * fScale * (0.9 + 0.1 * exag);
+        ctx.strokeStyle = PLUM_INK; ctx.lineWidth = Math.max(3, fLerp(browA.thick, browB.thick) * fScale); ctx.lineCap = 'round';
+        for (const [side, tilt] of [[-1, fLerp(browA.tiltL, browB.tiltL) * exag], [1, fLerp(browA.tiltR, browB.tiltR) * exag]]) {
+          ctx.save(); ctx.translate(side * 48 * fScale + eyeLeadPx * 0.65, browY); ctx.rotate(tilt);
+          ctx.beginPath(); ctx.moveTo(-26 * fScale, 0); ctx.quadraticCurveTo(0, -fLerp(browA.arch, browB.arch) * fScale * exag, 26 * fScale, 0); ctx.stroke(); ctx.restore();
+        }
+        const mw = fLerp(mouthA.w, mouthB.w) * fScale * exag, mh = fLerp(mouthA.h, mouthB.h) * fScale * exag;
+        ctx.save(); ctx.translate(eyeLeadPx * 0.4, 76 * fScale); ctx.strokeStyle = PLUM_INK; ctx.lineWidth = Math.max(2.8, 10.5 * fScale); ctx.lineCap = 'round';
+        if (mouthB.shape === 'oh') {
+          ctx.fillStyle = '#4a1b2d'; ctx.beginPath(); ctx.ellipse(0, 0, mw * 0.65, mh * 0.65, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (mouthB.shape === 'smile') {
+          ctx.beginPath(); ctx.moveTo(-mw, -mh * 0.2); ctx.quadraticCurveTo(0, mh * 0.9, mw, -mh * 0.2); ctx.stroke();
+        } else if (mouthB.shape === 'frown') {
+          ctx.beginPath(); ctx.moveTo(-mw, mh * 0.4); ctx.quadraticCurveTo(0, -mh * 0.7, mw, mh * 0.4); ctx.stroke();
+        } else if (mouthB.shape === 'smirk') {
+          ctx.beginPath(); ctx.moveTo(-mw * 0.85, mh * 0.15); ctx.quadraticCurveTo(mw * 0.1, mh * 0.6, mw, -mh * 0.5); ctx.stroke();
+        } else if (mouthB.shape === 'wavy') {
+          ctx.beginPath(); ctx.moveTo(-mw, 0); ctx.quadraticCurveTo(-mw * 0.4, -mh, 0, 0); ctx.quadraticCurveTo(mw * 0.4, mh, mw, 0); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.moveTo(-mw * 0.85, 0); ctx.lineTo(mw * 0.85, 0); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (state.puppet === 'swordsman' || state.puppet === 'chef') {
+        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2.2, unit * 0.0046); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(headR * 0.34, -headR * 0.36); ctx.lineTo(headR * 0.24, headR * 0.44); ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Inner rim highlight on skull BEFORE front hair so the rim never cuts across the bangs
+    if (state.innerRimHighlight) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 248, 232, 0.55)'; ctx.lineWidth = Math.max(4, unit * 0.008);
+      ctx.beginPath(); ctx.arc(0, 0, headR - 4, Math.PI * 0.65, Math.PI * 1.45); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Front hair clipped inside skull!
+    if (state.showHair && palette.hairStyle) {
+      ctx.save(); ctx.translate(headTurn * headR * 0.12, 0);
+      drawHairFrontForChar(ctx, headR, palette);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    handHeadPath(ctx, 0, 0, headRX, headRY, headTurn); ctx.strokeStyle = INK; ctx.lineWidth = Math.max(4.5, unit * 0.0098); ctx.stroke();
+    if (state.showHair && palette.gender === 'classic') drawCrown(ctx, 0, 0, headR, crownTurn * headR * 0.35, state.crownSlideY);
+    ctx.restore();
+
+    state.time += 1 / 60; state.frame += 1;
+    requestAnimationFrame(renderFrame);
+  }
+
+  window.addEventListener('load', () => {
+    resizeCanvas(); updateSliderTrack(); applyCharacterExpr(state.puppet);
+    requestAnimationFrame(renderFrame);
+  });
+})();
+</script>
+</body>
+</html>
